@@ -9,12 +9,12 @@
  * plus the calls they make to addClient, updateClient and deleteClient; the
  * provider processes these with useState so the UI re-renders immediately.
  * Output is the useClients() hook. For now the data starts from sample records
- * in lib/clients.ts; when the database is ready, these actions will call the
- * /api/clients routes instead of only changing local state.
+ * in lib/clients.ts and lasts until the page is reloaded; when the database is
+ * ready, these actions will call the /api/clients routes instead.
  */
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
   SAMPLE_CLIENTS,
   SAMPLE_DOGS,
@@ -40,12 +40,48 @@ type ClientsContextValue = {
 const ClientsContext = createContext<ClientsContextValue | null>(null);
 
 // ---------------------------------------------------------------------------
+// Temporary in-browser store
+// ---------------------------------------------------------------------------
+
+/*
+ * The provider unmounts when the user leaves /clients (e.g. goes to the
+ * dashboard), which would reset its state. Keeping a copy at module level
+ * lets changes survive that round trip until the page is fully reloaded.
+ * It is only written in the browser (in an effect), so server renders always
+ * start from the sample data. Remove this once the data comes from the API.
+ */
+const savedData: { clients: Client[]; dogs: Dog[] } = {
+  clients: SAMPLE_CLIENTS,
+  dogs: SAMPLE_DOGS,
+};
+
+/**
+ * Generates a unique id. crypto.randomUUID() only exists on HTTPS or
+ * localhost, so when the dev server is opened over the local network
+ * (e.g. testing on a tablet) we build a v4 UUID from getRandomValues().
+ */
+function createId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+  bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 4122 variant
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+// ---------------------------------------------------------------------------
 // Provider
 // ---------------------------------------------------------------------------
 
 export function ClientsProvider({ children }: { children: React.ReactNode }) {
-  const [clients, setClients] = useState<Client[]>(SAMPLE_CLIENTS);
-  const [dogs, setDogs] = useState<Dog[]>(SAMPLE_DOGS);
+  const [clients, setClients] = useState<Client[]>(() => savedData.clients);
+  const [dogs, setDogs] = useState<Dog[]>(() => savedData.dogs);
+
+  // Keep the module-level copy in sync so the data outlives this provider.
+  useEffect(() => {
+    savedData.clients = clients;
+    savedData.dogs = dogs;
+  }, [clients, dogs]);
 
   const getClient = useCallback(
     (id: string) => clients.find((client) => client.id === id),
@@ -61,7 +97,7 @@ export function ClientsProvider({ children }: { children: React.ReactNode }) {
   const addClient = useCallback((input: ClientInput) => {
     const newClient: Client = {
       ...input,
-      id: crypto.randomUUID(),
+      id: createId(),
       createdAt: new Date().toISOString(),
     };
     setClients((current) => [...current, newClient]);

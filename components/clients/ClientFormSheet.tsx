@@ -26,6 +26,7 @@ import {
 import {
   PREFERRED_CONTACT_LABELS,
   PREFERRED_CONTACT_OPTIONS,
+  isValidPhone,
   type Client,
   type ClientInput,
   type PreferredContact,
@@ -60,9 +61,8 @@ function validate(values: ClientInput): FormErrors {
   if (values.firstName.trim() === "") errors.firstName = "First name is required.";
   if (values.lastName.trim() === "") errors.lastName = "Last name is required.";
 
-  const phoneDigits = values.phone.replace(/\D/g, "");
-  if (phoneDigits.length === 0) errors.phone = "Phone number is required.";
-  else if (phoneDigits.length < 10) errors.phone = "Enter a 10-digit phone number.";
+  if (values.phone.trim() === "") errors.phone = "Phone number is required.";
+  else if (!isValidPhone(values.phone)) errors.phone = "Enter a 10-digit phone number, e.g. 403-555-0100.";
 
   if (values.email.trim() !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
     errors.email = "Enter a valid email address.";
@@ -109,7 +109,8 @@ export function ClientFormSheet({ open, onOpenChange, client, onSave }: ClientFo
         if (!isOpen) setFormResetCount((count) => count + 1);
       }}
     >
-      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+      {/* The data-[side=right] prefix is needed to override the Sheet's own width rules. */}
+      <SheetContent className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-md">
         <SheetHeader>
           <SheetTitle>{client ? "Edit client" : "Add client"}</SheetTitle>
           <SheetDescription>

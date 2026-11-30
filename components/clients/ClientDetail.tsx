@@ -25,6 +25,7 @@ import {
   clientFullName,
   dogAge,
   formatDate,
+  formatTimestampDate,
   vaccinationStatus,
   type Dog,
   type VaccinationStatus,
@@ -40,10 +41,17 @@ export function ClientDetail({ params }: ClientDetailProps) {
   const { getClient, getDogsForClient, updateClient, deleteClient } = useClients();
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [isDeleted, setIsDeleted] = useState(false);
 
   const client = getClient(id);
 
-  // ---- Not found (bad id, or client was just deleted) ----
+  // ---- Just deleted: render nothing while navigating back to the list ----
+  if (isDeleted) return null;
+
+  // ---- Not found (bad id) ----
+  // TODO: once clients come from the database, look the client up in the
+  // server page and call notFound() there so the response is a real 404.
+  // That can't be done yet because new clients exist only in the browser.
   if (!client) {
     return (
       <div className="mx-auto flex max-w-5xl flex-col items-start gap-4 p-4 md:p-6">
@@ -59,6 +67,7 @@ export function ClientDetail({ params }: ClientDetailProps) {
   const dogs = getDogsForClient(client.id);
 
   function handleDelete() {
+    setIsDeleted(true); // prevents a flash of "Client not found" before navigation
     deleteClient(id);
     router.push("/clients");
   }
@@ -77,7 +86,7 @@ export function ClientDetail({ params }: ClientDetailProps) {
           <div>
             <h1 className="text-2xl font-bold">{clientFullName(client)}</h1>
             <p className="text-sm text-muted-foreground">
-              Client since {formatDate(client.createdAt.slice(0, 10))}
+              Client since {formatTimestampDate(client.createdAt)}
             </p>
           </div>
           <div className="flex gap-2">

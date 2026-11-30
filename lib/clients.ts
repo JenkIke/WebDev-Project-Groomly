@@ -7,8 +7,8 @@
  * data model (Architecture Design, Figure 2) so the pages will not need to
  * change shape when the real database and /api/clients routes are connected.
  * Inputs are plain client and dog objects; the helpers process them to build
- * display names, calculate a dog's age, check vaccination expiry and match a
- * search query. Outputs are typed sample records and the derived values the
+ * display names, calculate a dog's age, check vaccination expiry, validate
+ * phone numbers, format dates in the salon's time zone and match a search query. Outputs are typed sample records and the derived values the
  * client list and client detail components display.
  */
 
@@ -60,6 +60,9 @@ export const CLIENTS_PAGE_SIZE = 25;
 
 /** Vaccinations expiring within this many days are flagged on the page. */
 export const VACCINATION_WARNING_DAYS = 30;
+
+/** Times are stored in UTC and shown in the salon's time zone (Architecture Design, section 3). */
+export const SALON_TIME_ZONE = "America/Edmonton";
 
 // ---------------------------------------------------------------------------
 // Sample data (temporary, replaced by the database later)
@@ -241,6 +244,15 @@ function digitsOnly(value: string): string {
 }
 
 /**
+ * True for a North American phone number: 10 digits, or 11 digits starting
+ * with the country code 1. Punctuation and spaces are ignored.
+ */
+export function isValidPhone(phone: string): boolean {
+  const digits = digitsOnly(phone);
+  return digits.length === 10 || (digits.length === 11 && digits.startsWith("1"));
+}
+
+/**
  * Returns true when the client (or one of their dogs) matches the query.
  * Matches on name, phone, email and dog name, ignoring case and phone punctuation.
  */
@@ -268,6 +280,20 @@ function parseLocalDate(isoDate: string): Date {
 export function formatDate(isoDate: string): string {
   if (!isoDate) return "—";
   return parseLocalDate(isoDate).toLocaleDateString("en-CA", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+/**
+ * Formats a UTC timestamp as a date in the salon's time zone, so a client
+ * added at 8 PM in Calgary shows that day, not the next UTC day.
+ */
+export function formatTimestampDate(isoTimestamp: string): string {
+  if (!isoTimestamp) return "—";
+  return new Date(isoTimestamp).toLocaleDateString("en-CA", {
+    timeZone: SALON_TIME_ZONE,
     year: "numeric",
     month: "short",
     day: "numeric",

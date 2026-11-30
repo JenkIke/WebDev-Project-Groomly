@@ -123,7 +123,12 @@ export function ClientList() {
                       className="cursor-pointer border-t transition-colors hover:bg-muted/40"
                     >
                       <td className="px-4 py-3 font-medium">
-                        <Link href={`/clients/${client.id}`} className="hover:underline">
+                        {/* stopPropagation stops the row's onClick from navigating a second time */}
+                        <Link
+                          href={`/clients/${client.id}`}
+                          onClick={(event) => event.stopPropagation()}
+                          className="hover:underline"
+                        >
                           {clientSortName(client)}
                         </Link>
                       </td>
