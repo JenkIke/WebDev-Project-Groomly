@@ -3,17 +3,13 @@ import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
+import { auth } from "@/lib/auth/auth";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
   return (
     <html
       lang="en"
@@ -35,6 +31,7 @@ export default function RootLayout({
 
             {/* Content of the selected page */}
             <main className="flex-1 min-w-0">
+              
               {children}
             </main>
           </SidebarInset>
