@@ -4,8 +4,10 @@ import { cn } from "@/lib/utils";
 import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 
-const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
+const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const session = await auth();
 
 export default function RootLayout({
   children,
