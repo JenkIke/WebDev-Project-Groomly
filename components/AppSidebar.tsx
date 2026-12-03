@@ -1,23 +1,135 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  CalendarDays,
+  LayoutDashboard,
+  PawPrint,
+  Users,
+  Bell,
+} from "lucide-react";
+
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
-} from "@/components/ui/sidebar"
-import { SignOutButton } from "@/components/SignOutButton"
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+} from "@/components/ui/sidebar";
+
+// Main navigation links for the Groomly dashboard
+const menuItems = [
+  {
+    title: "Dashboard",
+    url: "/",
+    icon: LayoutDashboard,
+  },
+  {
+    title: "Appointments",
+    url: "/appointments",
+    icon: CalendarDays,
+  },
+  {
+    title: "Clients",
+    url: "/clients",
+    icon: Users,
+  },
+  {
+    title: "Reminders",
+    url: "/reminders",
+    icon: Bell,
+  },
+];
 
 export function AppSidebar() {
+  const pathname = usePathname();
+
   return (
-    <Sidebar>
-      <SidebarHeader />
+    <Sidebar collapsible="icon">
+
+      {/* Groomly logo and application name */}
+      <SidebarHeader className="border-b border-sidebar-border p-3 group-data-[collapsible=icon]:p-2">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              size="lg"
+              tooltip="Groomly"
+              onClick={() => window.location.assign("/")}
+              className="h-12 group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-0"
+            >
+              <div className="flex items-center gap-3">
+                {/* Logo stays visible when collapsed */}
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
+                  <PawPrint className="size-5" />
+                </div>
+
+                {/* Hide text when sidebar is collapsed */}
+                <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
+                  <span className="text-lg font-bold">
+                    Groomly
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    Management System
+                  </span>
+                </div>
+              </div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+
+
+      {/* Main navigation links */}
       <SidebarContent>
-        <SidebarGroup />
-        <SidebarGroup />
+        <SidebarGroup>
+          <SidebarGroupLabel>
+            Main Menu
+          </SidebarGroupLabel>
+
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {menuItems.map((item) => {
+                const isActive =
+                  item.url === "/"
+                    ? pathname === "/"
+                    : pathname === item.url ||
+                    pathname.startsWith(item.url + "/");
+
+                return (
+                  <SidebarMenuItem key={item.title}>
+                    <Link href={item.url}>
+                      <SidebarMenuButton
+                        isActive={isActive}
+                        tooltip={item.title}
+                        className="hover:bg-blue-50 hover:text-blue-700 data-[active=true]:bg-blue-100 data-[active=true]:text-blue-700"
+                      >
+                        <item.icon className="size-4" />
+                        <span>{item.title}</span>
+                      </SidebarMenuButton>
+                    </Link>
+                  </SidebarMenuItem>
+                );
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
-        <SignOutButton />
+
+      {/* Footer information */}
+      <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:p-2">
+        <div className="group-data-[collapsible=icon]:hidden">
+          <p className="text-xs text-muted-foreground">
+            Groomly Management System
+          </p>
+        </div>
       </SidebarFooter>
     </Sidebar>
-  )
+  );
 }
