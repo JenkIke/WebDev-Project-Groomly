@@ -55,9 +55,6 @@ const menuItems = [
 // inside <Suspense> (cacheComponents), so it lives in its own component.
 function ActiveNavLinks() {
   const pathname = usePathname();
-  const router = useRouter();
-  const { isMobile, state, toggleSidebar, setOpenMobile } = useSidebar();
-  const collapsed = !isMobile && state === "collapsed";
   return <NavLinks pathname={pathname} />;
 }
 
@@ -93,6 +90,10 @@ function NavLinks({ pathname }: { pathname: string | null }) {
 }
 
 export function AppSidebar() {
+  const router = useRouter();
+  const { isMobile, state, toggleSidebar } = useSidebar();
+  const collapsed = !isMobile && state === "collapsed";
+
   return (
     <Sidebar collapsible="icon">
 
