@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarDays,
   LayoutDashboard,
   PawPrint,
   Users,
   Bell,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 
 import {
@@ -21,7 +23,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarRail,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 // Main navigation links for the Groomly dashboard
@@ -50,6 +52,9 @@ const menuItems = [
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { isMobile, state, toggleSidebar, setOpenMobile } = useSidebar();
+  const collapsed = !isMobile && state === "collapsed";
 
   return (
     <Sidebar collapsible="icon">
@@ -61,8 +66,8 @@ export function AppSidebar() {
             <SidebarMenuButton
               size="lg"
               tooltip="Groomly"
-              onClick={() => window.location.assign("/")}
-              className="h-12 group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-0"
+              onClick={() => router.push("/")}
+              className="h-12 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0!"
             >
               <div className="flex items-center gap-3">
                 {/* Logo stays visible when collapsed */}
@@ -104,7 +109,7 @@ export function AppSidebar() {
 
                 return (
                   <SidebarMenuItem key={item.title}>
-                    <Link href={item.url}>
+                    <Link href={item.url} onClick={() => setOpenMobile(false)}>
                       <SidebarMenuButton
                         isActive={isActive}
                         tooltip={item.title}
@@ -124,11 +129,21 @@ export function AppSidebar() {
 
       {/* Footer information */}
       <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:p-2">
-        <div className="group-data-[collapsible=icon]:hidden">
-          <p className="text-xs text-muted-foreground">
-            Groomly Management System
-          </p>
-        </div>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              size="lg"
+              tooltip="Expand sidebar"
+              onClick={toggleSidebar}
+              className="hover:bg-blue-50 hover:text-blue-700 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:justify-center"
+            >
+              {collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
+              <span className="group-data-[collapsible=icon]:hidden">
+                {isMobile ? "Close menu" : "Collapse sidebar"}
+              </span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
   );
