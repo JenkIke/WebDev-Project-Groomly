@@ -29,6 +29,7 @@ The main packages are:
 | `shadcn`, `@base-ui/react`, `class-variance-authority`, `cn` | UI components in `components/ui` |
 | `lucide-react` | Icons |
 | `react-day-picker`, `date-fns` | The appointment calendar |
+| `nodemailer` | Email reminders through Gmail |
 | `typescript`, `eslint` | Type checking and linting |
 
 ### 3. Set up the database (Neon + Prisma)
@@ -245,7 +246,126 @@ Never trust an `ownerId` or `userId` sent from the browser. When you create a do
 | `Unknown argument ownerId` or similar Prisma errors | Run `npx prisma migrate deploy` and `npx prisma generate`, then restart the TS server |
 | "Invalid email or password" for a correct login | Emails are stored in lowercase. The account may not exist in your database branch, so run Prisma Studio to check the `User` table |
 
-### 5. Run the development server
+### 5. Set up email reminders (Gmail)
+
+The app sends two kinds of automatic emails through a shared Gmail account. Gmail can deliver to any address (Gmail, Yahoo, Outlook, Hotmail, school email).
+
+| Email | Sent to | When |
+| --- | --- | --- |
+| Appointment reminder | The **client** (pet owner), one email per appointment | About 24 hours before the appointment |
+| Daily schedule | The **groomer** (the user), one email with all of their appointments | Every night at 11:59 PM, for the next day |
+
+**Email packages** (already installed by `npm install`):
+
+| Package | Used for |
+| --- | --- |
+| `nodemailer`, `@types/nodemailer` | Sending email through Gmail |
+
+If they're missing from your `node_modules`, install them:
+
+```bash
+npm install nodemailer
+npm install -D @types/nodemailer
+```
+
+**a. Add the email values to your `.env` file**
+
+Add these lines to the `.env` file in the repository root:
+
+```dotenv
+GMAIL_USER=
+GMAIL_APP_PASSWORD=
+CRON_SECRET=
+TEST_EMAIL=
+```
+
+| Variable | Where to get it |
+| --- | --- |
+| `GMAIL_USER` | The shared Gmail address. The project owner will send it to you |
+| `GMAIL_APP_PASSWORD` | The 16-character Gmail App Password (not the account password). The project owner will send it to you. Write it without spaces or quotes |
+| `CRON_SECRET` | Generate your own with the command below. Letters and numbers only |
+| `TEST_EMAIL` | **Your own** email address. Test emails go here, so you never email real clients while testing |
+
+Generate `CRON_SECRET` the same way as `AUTH_SECRET`, but in hex so it only contains letters and numbers:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Restart `npm run dev` after changing `.env`.
+
+**b. Preview and test the emails**
+
+With `npm run dev` running, open these links in your browser. They use **fake data** (a client "Jordan Smith" and a dog "Biscuit") and never touch the database.
+
+| Link | What it does |
+| --- | --- |
+| [http://localhost:3000/api/dev/email-preview](http://localhost:3000/api/dev/email-preview) | Shows the **client** reminder in the browser. Nothing is sent |
+| [http://localhost:3000/api/dev/email-preview?type=groomer](http://localhost:3000/api/dev/email-preview?type=groomer) | Shows the **groomer's** daily schedule in the browser. Nothing is sent |
+| [http://localhost:3000/api/dev/email-preview?send=1](http://localhost:3000/api/dev/email-preview?send=1) | **Sends both emails** to your `TEST_EMAIL`, so you can see them in a real inbox |
+
+- Use the first two links while you edit the design: save `lib/email-templates.ts` and refresh the page.
+- Use `?send=1` to check the result in a real inbox. Gmail, Yahoo and Outlook display email slightly differently, so check there before you finish. On success the page shows `{ "ok": true, ... }`.
+- If the email isn't in your inbox, check the spam folder and mark it as "Not spam".
+- To try different fake data (long names, no services, an apostrophe), edit `fakeInfo()` and `fakeSchedule()` in `app/api/dev/email-preview/route.ts`.
+- These preview links only work on your computer. They return "Not found" on the deployed site.
+
+**c. Test the real reminder routes (optional)**
+
+The real routes read appointments from the database and are protected by `CRON_SECRET`, so you can't open them as a normal link. Call them from the terminal instead. First, in Prisma Studio, create a `BOOKED` appointment a few hours from now for a client whose email is **your own**.
+
+Windows PowerShell:
+
+```powershell
+Invoke-RestMethod http://localhost:3000/api/cron/reminders -Headers @{ Authorization = "Bearer your-CRON_SECRET" }
+Invoke-RestMethod http://localhost:3000/api/cron/groomer-digest -Headers @{ Authorization = "Bearer your-CRON_SECRET" }
+```
+
+macOS / Linux:
+
+```bash
+curl -H "Authorization: Bearer your-CRON_SECRET" http://localhost:3000/api/cron/reminders
+curl -H "Authorization: Bearer your-CRON_SECRET" http://localhost:3000/api/cron/groomer-digest
+```
+
+- `reminders` returns something like `{ "checked": 1, "sent": 1, ... }`. Run it again and it says `checked: 0`, because each appointment is only reminded once. To test again, clear `reminderSentAt` on the appointment in Prisma Studio.
+- `groomer-digest` emails every groomer with appointments in the next 24 hours, so it reaches the **real email of that user account**. Only run it against test accounts.
+
+#### Where the email files live
+
+| Path | What it is |
+| --- | --- |
+| `lib/email.ts` | `sendEmail()`, which connects to Gmail and sends. Server code only, never import it in a `"use client"` file |
+| `lib/email-templates.ts` | The wording and design of every email, plus the salon address and phone number (`SALON`) |
+| `lib/email-images.ts` | The logo and icons, stored as base64 PNGs and attached to each email |
+| `lib/cron-auth.ts` | The `CRON_SECRET` check shared by the cron routes |
+| `app/api/cron/reminders/route.ts` | Client reminders (runs every 15 minutes) |
+| `app/api/cron/groomer-digest/route.ts` | Groomer daily schedule (runs once a day) |
+| `app/api/dev/email-preview/route.ts` | The preview and test links above (development only) |
+
+#### Scheduling (after deploying)
+
+The emails are sent by [cron-job.org](https://cron-job.org) (free), which calls the routes on a timer. It can't reach `localhost`, so this only works on the deployed site. Add `GMAIL_USER`, `GMAIL_APP_PASSWORD` and `CRON_SECRET` to Vercel under **Project Settings > Environment Variables** first.
+
+| Job | URL | Schedule |
+| --- | --- | --- |
+| Client reminders | `https://<your-site>/api/cron/reminders` | Every 15 minutes |
+| Groomer schedule | `https://<your-site>/api/cron/groomer-digest` | Every day at 23:59, **once only** (running it twice sends the schedule twice) |
+
+For both jobs: set the time zone to `America/Edmonton`, and under **Advanced > Headers** add `Authorization` with the value `Bearer <CRON_SECRET>` (the same value as on Vercel). Use **Test run** to check: a `401` means the secret doesn't match.
+
+#### Email troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| `Invalid login` or `535` | Wrong `GMAIL_USER` or `GMAIL_APP_PASSWORD`, or `.env` wasn't reloaded. Restart `npm run dev` |
+| `Add TEST_EMAIL=... to .env` | `TEST_EMAIL` is missing from `.env`, or you didn't restart `npm run dev` |
+| `401 Unauthorized` on a cron route | The `Authorization` header is missing, or doesn't match `CRON_SECRET`. It must be `Bearer ` (with one space) followed by the secret |
+| Email lands in spam | Normal for a new sender. Mark it as "Not spam" |
+| An image shows as an attachment | Every image in `INLINE_IMAGES` must be used in that email's HTML with `<img src="cid:...">` |
+| `Route segment config "runtime" is not compatible` | Don't add `export const runtime` to routes. `cacheComponents` is on in `next.config.ts` |
+
+### 6. Run the development server
 
 ```bash
 npm run dev
@@ -270,6 +390,10 @@ npm install next react react-dom
 
 # Authentication
 npm install next-auth@beta zod
+
+# Email
+npm install nodemailer
+npm install -D @types/nodemailer
 
 # Development tools
 npm install -D tailwindcss @tailwindcss/turbopack typescript eslint eslint-config-next @types/node @types/react @types/react-dom
