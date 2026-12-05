@@ -1,35 +1,53 @@
 /*
  * File: components/clients/ClientDetail.tsx
  * Author: Isaac Jenkins (STAX OVERFLOWERS)
- * Date: 2026-11-29
+ * Date: 2026-12-05
  * Description: Main view of the /clients/[id] page. Its input is the route
  * params promise from the page, which React's use() hook unwraps to get the
- * client id; the client and their dogs are then looked up with useClients().
- * The component shows the client's contact details and notes, lists each dog
- * with handling warnings, allergies and vaccination status, and lets staff
- * edit the client in a slide-out form or delete them after a confirmation
- * step. Outputs are the rendered profile and calls to updateClient or
- * deleteClient; deleting returns the user to the client list.
+ * client id. The component loads the client and their dogs from
+ * GET /api/clients/[id] in an effect (cancelling the request if the user
+ * leaves), then shows the contact details, notes and a card per dog. Staff
+ * can edit or delete the client (PUT / DELETE /api/clients/[id]) and add,
+ * edit or delete dogs (POST /api/dogs, PUT / DELETE /api/dogs/[id]); each
+ * change updates the page straight from the server's response. Outputs are
+ * the rendered profile, plus loading, not-found and error states.
  */
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Mail, MapPin, MessageSquare, Pencil, Phone, Trash2 } from "lucide-react";
+import { ArrowLeft, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ClientFormSheet } from "@/components/clients/ClientFormSheet";
-import { useClients } from "@/components/clients/ClientsProvider";
+import { DogCard } from "@/components/dogs/DogCard";
+import { DogFormSheet } from "@/components/dogs/DogFormSheet";
+import {
+  ApiError,
+  createDog,
+  deleteClient,
+  deleteDog,
+  getClient,
+  updateClient,
+  updateDog,
+} from "@/lib/api-client";
 import {
   PREFERRED_CONTACT_LABELS,
   clientFullName,
-  dogAge,
-  formatDate,
+  formatPhone,
   formatTimestampDate,
-  vaccinationStatus,
+  type Client,
+  type ClientInput,
   type Dog,
-  type VaccinationStatus,
+  type DogInput,
 } from "@/lib/clients";
+
+type LoadStatus = "loading" | "ready" | "notFound" | "error";
+
+/** Keeps the dog list in alphabetical order, like the API returns it. */
+function sortDogs(dogs: Dog[]): Dog[] {
+  return [...dogs].sort((a, b) => a.name.localeCompare(b.name));
+}
 
 type ClientDetailProps = {
   params: Promise<{ id: string }>;
@@ -38,40 +56,118 @@ type ClientDetailProps = {
 export function ClientDetail({ params }: ClientDetailProps) {
   const { id } = use(params);
   const router = useRouter();
-  const { getClient, getDogsForClient, updateClient, deleteClient } = useClients();
+
+  // ---- Loaded data ----
+  const [status, setStatus] = useState<LoadStatus>("loading");
+  const [client, setClient] = useState<Client | null>(null);
+  const [dogs, setDogs] = useState<Dog[]>([]);
+  const [reloadCount, setReloadCount] = useState(0);
+
+  // ---- UI state ----
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleted, setIsDeleted] = useState(false);
+  const [isDogSheetOpen, setIsDogSheetOpen] = useState(false);
+  const [editingDog, setEditingDog] = useState<Dog | undefined>(undefined);
 
-  const client = getClient(id);
+  // ---- Load the client and their dogs ----
+  useEffect(() => {
+    const controller = new AbortController();
+    getClient(id, controller.signal)
+      .then((data) => {
+        setClient(data.client);
+        setDogs(data.dogs);
+        setStatus("ready");
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return; // user left the page
+        setStatus(error instanceof ApiError && error.status === 404 ? "notFound" : "error");
+      });
+    return () => controller.abort();
+  }, [id, reloadCount]);
 
-  // ---- Just deleted: render nothing while navigating back to the list ----
+  // ---- Client actions ----
+  async function handleSaveClient(values: ClientInput) {
+    const saved = await updateClient(id, values); // errors are shown by the form
+    setClient(saved);
+  }
+
+  async function handleDeleteClient() {
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteClient(id);
+      setIsDeleted(true); // render nothing while navigating back to the list
+      router.push("/clients");
+    } catch (error) {
+      setDeleteError(error instanceof ApiError ? error.message : "Could not delete. Please try again.");
+      setIsDeleting(false);
+    }
+  }
+
+  // ---- Dog actions ----
+  function openAddDog() {
+    setEditingDog(undefined);
+    setIsDogSheetOpen(true);
+  }
+
+  function openEditDog(dog: Dog) {
+    setEditingDog(dog);
+    setIsDogSheetOpen(true);
+  }
+
+  async function handleSaveDog(values: DogInput) {
+    if (editingDog) {
+      const saved = await updateDog(editingDog.id, values);
+      setDogs((current) => sortDogs(current.map((dog) => (dog.id === saved.id ? saved : dog))));
+    } else {
+      const created = await createDog(id, values);
+      setDogs((current) => sortDogs([...current, created]));
+    }
+  }
+
+  async function handleDeleteDog(dogId: string) {
+    await deleteDog(dogId); // DogCard shows the error if this throws
+    setDogs((current) => current.filter((dog) => dog.id !== dogId));
+  }
+
+  // ---- Loading, deleted, not found and error states ----
   if (isDeleted) return null;
 
-  // ---- Not found (bad id) ----
-  // TODO: once clients come from the database, look the client up in the
-  // server page and call notFound() there so the response is a real 404.
-  // That can't be done yet because new clients exist only in the browser.
-  if (!client) {
+  if (status === "loading") {
+    return <p className="mx-auto max-w-5xl p-4 text-muted-foreground md:p-6">Loading client...</p>;
+  }
+
+  if (status === "notFound" || status === "error" || !client) {
+    const notFound = status === "notFound";
     return (
       <div className="mx-auto flex max-w-5xl flex-col items-start gap-4 p-4 md:p-6">
-        <h1 className="text-2xl font-bold">Client not found</h1>
-        <p className="text-muted-foreground">This client may have been deleted.</p>
-        <Link href="/clients" className={buttonVariants({ variant: "outline" })}>
-          <ArrowLeft /> Back to clients
-        </Link>
+        <h1 className="text-2xl font-bold">{notFound ? "Client not found" : "Couldn't load this client"}</h1>
+        <p className="text-muted-foreground">
+          {notFound ? "This client may have been deleted." : "Check your connection and try again."}
+        </p>
+        <div className="flex gap-2">
+          {!notFound && (
+            <Button
+              onClick={() => {
+                setStatus("loading");
+                setReloadCount((count) => count + 1);
+              }}
+            >
+              Try again
+            </Button>
+          )}
+          <Link href="/clients" className={buttonVariants({ variant: "outline" })}>
+            <ArrowLeft /> Back to clients
+          </Link>
+        </div>
       </div>
     );
   }
 
-  const dogs = getDogsForClient(client.id);
-
-  function handleDelete() {
-    setIsDeleted(true); // prevents a flash of "Client not found" before navigation
-    deleteClient(id);
-    router.push("/clients");
-  }
-
+  // ---- Profile ----
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 md:p-6">
       {/* ---- Header ---- */}
@@ -85,9 +181,7 @@ export function ClientDetail({ params }: ClientDetailProps) {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold">{clientFullName(client)}</h1>
-            <p className="text-sm text-muted-foreground">
-              Client since {formatTimestampDate(client.createdAt)}
-            </p>
+            <p className="text-sm text-muted-foreground">Client since {formatTimestampDate(client.createdAt)}</p>
           </div>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setIsEditOpen(true)}>
@@ -106,20 +200,31 @@ export function ClientDetail({ params }: ClientDetailProps) {
           role="alert"
           className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between"
         >
-          <p className="text-sm">
-            Delete <strong>{clientFullName(client)}</strong>
-            {dogs.length > 0 && ` and their ${dogs.length} ${dogs.length === 1 ? "dog" : "dogs"}`}?
-            This cannot be undone.
-          </p>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setIsConfirmingDelete(false)}>
+          <div className="text-sm">
+            <p>
+              Delete <strong>{clientFullName(client)}</strong>
+              {dogs.length > 0 && ` and their ${dogs.length} ${dogs.length === 1 ? "dog" : "dogs"}`}? This cannot be
+              undone.
+            </p>
+            {deleteError && <p className="mt-1 text-destructive">{deleteError}</p>}
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsConfirmingDelete(false);
+                setDeleteError(null);
+              }}
+              disabled={isDeleting}
+            >
               Cancel
             </Button>
             <Button
               className="bg-destructive text-white hover:bg-destructive/90"
-              onClick={handleDelete}
+              onClick={handleDeleteClient}
+              disabled={isDeleting}
             >
-              Yes, delete
+              {isDeleting ? "Deleting..." : "Yes, delete"}
             </Button>
           </div>
         </div>
@@ -132,7 +237,7 @@ export function ClientDetail({ params }: ClientDetailProps) {
           <ul className="flex flex-col gap-3 text-sm">
             <ContactRow icon={<Phone className="size-4" />} label="Phone">
               <a href={`tel:${client.phone}`} className="hover:underline">
-                {client.phone}
+                {formatPhone(client.phone)}
               </a>
             </ContactRow>
             <ContactRow icon={<Mail className="size-4" />} label="Email">
@@ -154,37 +259,50 @@ export function ClientDetail({ params }: ClientDetailProps) {
 
           <div className="border-t pt-4">
             <h2 className="mb-1 font-semibold">Notes</h2>
-            <p className="text-sm whitespace-pre-line text-muted-foreground">
-              {client.notes || "No notes yet."}
-            </p>
+            <p className="text-sm whitespace-pre-line text-muted-foreground">{client.notes || "No notes yet."}</p>
           </div>
         </section>
 
         {/* ---- Dogs ---- */}
         <section className="flex flex-col gap-3 lg:col-span-2">
-          <h2 className="font-semibold">
-            Dogs <span className="font-normal text-muted-foreground">({dogs.length})</span>
-          </h2>
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">
+              Dogs <span className="font-normal text-muted-foreground">({dogs.length})</span>
+            </h2>
+            <Button size="sm" onClick={openAddDog}>
+              <Plus /> Add dog
+            </Button>
+          </div>
           {dogs.length === 0 ? (
-            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-              No dogs on file for this client yet.
-            </p>
+            <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-6 text-center">
+              <p className="text-sm text-muted-foreground">No dogs on file for this client yet.</p>
+              <Button variant="outline" size="sm" onClick={openAddDog}>
+                <Plus /> Add their first dog
+              </Button>
+            </div>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {dogs.map((dog) => (
-                <DogCard key={dog.id} dog={dog} />
+                <DogCard
+                  key={dog.id}
+                  dog={dog}
+                  onEdit={() => openEditDog(dog)}
+                  onDelete={() => handleDeleteDog(dog.id)}
+                />
               ))}
             </div>
           )}
         </section>
       </div>
 
-      {/* ---- Edit client form ---- */}
-      <ClientFormSheet
-        open={isEditOpen}
-        onOpenChange={setIsEditOpen}
-        client={client}
-        onSave={(values) => updateClient(client.id, values)}
+      {/* ---- Forms ---- */}
+      <ClientFormSheet open={isEditOpen} onOpenChange={setIsEditOpen} client={client} onSave={handleSaveClient} />
+      <DogFormSheet
+        open={isDogSheetOpen}
+        onOpenChange={setIsDogSheetOpen}
+        ownerName={clientFullName(client)}
+        dog={editingDog}
+        onSave={handleSaveDog}
       />
     </div>
   );
@@ -209,55 +327,5 @@ function ContactRow({ icon, label, children }: ContactRowProps) {
         <div>{children}</div>
       </div>
     </li>
-  );
-}
-
-const VACCINATION_BADGE: Record<VaccinationStatus, { label: string; className: string }> = {
-  expired: { label: "Expired", className: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300" },
-  expiring: { label: "Expiring soon", className: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" },
-  ok: { label: "Up to date", className: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300" },
-  unknown: { label: "Unknown", className: "bg-muted text-muted-foreground" },
-};
-
-/** One dog's summary: basics, handling warnings, allergies and vaccination status. */
-function DogCard({ dog }: { dog: Dog }) {
-  const status = vaccinationStatus(dog.vaccinationExpiry);
-  const badge = VACCINATION_BADGE[status];
-
-  return (
-    <article className="flex flex-col gap-3 rounded-lg border p-4">
-      <div>
-        <h3 className="font-semibold">{dog.name}</h3>
-        <p className="text-sm text-muted-foreground">
-          {dog.breed} · {dogAge(dog.birthDate)} · {dog.weightKg} kg
-        </p>
-      </div>
-
-      {/* Warnings staff must see before handling the dog */}
-      {dog.temperament && (
-        <p className="rounded-md bg-amber-50 px-2.5 py-1.5 text-sm text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
-          <span className="font-medium">Temperament:</span> {dog.temperament}
-        </p>
-      )}
-      {dog.allergies && (
-        <p className="rounded-md bg-red-50 px-2.5 py-1.5 text-sm text-red-900 dark:bg-red-950/50 dark:text-red-200">
-          <span className="font-medium">Allergies:</span> {dog.allergies}
-        </p>
-      )}
-
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-        <dt className="text-muted-foreground">Coat</dt>
-        <dd>{dog.coatType || "—"}</dd>
-        <dt className="text-muted-foreground">Preferred cut</dt>
-        <dd>{dog.preferredCut || "—"}</dd>
-        <dt className="text-muted-foreground">Vaccination</dt>
-        <dd className="flex flex-wrap items-center gap-2">
-          {formatDate(dog.vaccinationExpiry)}
-          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge.className}`}>
-            {badge.label}
-          </span>
-        </dd>
-      </dl>
-    </article>
   );
 }

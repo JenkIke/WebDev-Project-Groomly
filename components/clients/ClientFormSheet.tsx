@@ -1,14 +1,15 @@
 /*
  * File: components/clients/ClientFormSheet.tsx
  * Author: Isaac Jenkins (STAX OVERFLOWERS)
- * Date: 2026-11-29
+ * Date: 2026-12-05
  * Description: Slide-out form used to add a new client or edit an existing
  * one. Inputs are the open state, an optional existing client (edit mode) and
- * an onSave callback supplied by the parent page. The form keeps each field in
- * React state, validates required fields and the email and phone formats when
- * the user submits, and shows an error under any field that fails. Output is a
- * clean ClientInput object passed to onSave; the sheet then closes. The same
- * validation rules will later be repeated server-side with Zod in /api/clients.
+ * an async onSave callback from the parent page that sends the data to the
+ * API. The form keeps each field in React state and checks it with the same
+ * Zod schema the server uses before sending anything. While saving, the
+ * buttons are disabled; if the server rejects the data, its messages are
+ * shown under the matching fields or at the top of the form and the sheet
+ * stays open. Output is a successful save, after which the sheet closes.
  */
 "use client";
 
@@ -23,10 +24,14 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Field, FormError, firstFieldErrors, selectClassName, textareaClassName } from "@/components/clients/FormField";
+import { ApiError } from "@/lib/api-client";
+import { clientInputSchema } from "@/lib/validation";
+import { z } from "zod";
 import {
   PREFERRED_CONTACT_LABELS,
   PREFERRED_CONTACT_OPTIONS,
-  isValidPhone,
+  formatPhone,
   type Client,
   type ClientInput,
   type PreferredContact,
@@ -35,8 +40,6 @@ import {
 // ---------------------------------------------------------------------------
 // Form helpers
 // ---------------------------------------------------------------------------
-
-type FormErrors = Partial<Record<keyof ClientInput, string>>;
 
 const EMPTY_FORM: ClientInput = {
   firstName: "",
@@ -52,49 +55,18 @@ const EMPTY_FORM: ClientInput = {
 function toFormValues(client?: Client): ClientInput {
   if (!client) return EMPTY_FORM;
   const { firstName, lastName, phone, email, address, preferredContact, notes } = client;
-  return { firstName, lastName, phone, email, address, preferredContact, notes };
-}
-
-/** Checks the form and returns a message for each invalid field. */
-function validate(values: ClientInput): FormErrors {
-  const errors: FormErrors = {};
-  if (values.firstName.trim() === "") errors.firstName = "First name is required.";
-  if (values.lastName.trim() === "") errors.lastName = "Last name is required.";
-
-  if (values.phone.trim() === "") errors.phone = "Phone number is required.";
-  else if (!isValidPhone(values.phone)) errors.phone = "Enter a 10-digit phone number, e.g. 403-555-0100.";
-
-  if (values.email.trim() !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
-    errors.email = "Enter a valid email address.";
-  }
-  if (values.preferredContact === "EMAIL" && values.email.trim() === "") {
-    errors.email = "Email is required when email is the preferred contact.";
-  }
-  return errors;
-}
-
-/** Trims whitespace from every text field before saving. */
-function cleanValues(values: ClientInput): ClientInput {
-  return {
-    ...values,
-    firstName: values.firstName.trim(),
-    lastName: values.lastName.trim(),
-    phone: values.phone.trim(),
-    email: values.email.trim(),
-    address: values.address.trim(),
-    notes: values.notes.trim(),
-  };
+  return { firstName, lastName, phone: formatPhone(phone), email, address, preferredContact, notes };
 }
 
 // ---------------------------------------------------------------------------
-// Component
+// Sheet (handles opening, closing and resetting)
 // ---------------------------------------------------------------------------
 
 type ClientFormSheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   client?: Client; // when provided, the form edits this client
-  onSave: (values: ClientInput) => void;
+  onSave: (values: ClientInput) => Promise<void>;
 };
 
 export function ClientFormSheet({ open, onOpenChange, client, onSave }: ClientFormSheetProps) {
@@ -125,8 +97,8 @@ export function ClientFormSheet({ open, onOpenChange, client, onSave }: ClientFo
           initialValues={toFormValues(client)}
           submitLabel={client ? "Save changes" : "Add client"}
           onCancel={() => onOpenChange(false)}
-          onSubmit={(values) => {
-            onSave(values);
+          onSubmit={async (values) => {
+            await onSave(values);
             onOpenChange(false);
           }}
         />
@@ -135,34 +107,60 @@ export function ClientFormSheet({ open, onOpenChange, client, onSave }: ClientFo
   );
 }
 
+// ---------------------------------------------------------------------------
+// Form
+// ---------------------------------------------------------------------------
+
 type ClientFormProps = {
   initialValues: ClientInput;
   submitLabel: string;
   onCancel: () => void;
-  onSubmit: (values: ClientInput) => void;
+  onSubmit: (values: ClientInput) => Promise<void>;
 };
 
 function ClientForm({ initialValues, submitLabel, onCancel, onSubmit }: ClientFormProps) {
   const [values, setValues] = useState<ClientInput>(initialValues);
-  const [errors, setErrors] = useState<FormErrors>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Updates one field and clears its error once the user starts fixing it.
   function setField<K extends keyof ClientInput>(field: K, value: ClientInput[K]) {
     setValues((current) => ({ ...current, [field]: value }));
-    setErrors((current) => ({ ...current, [field]: undefined }));
+    setErrors((current) => ({ ...current, [field]: "" }));
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const foundErrors = validate(values);
-    setErrors(foundErrors);
-    if (Object.keys(foundErrors).length === 0) {
-      onSubmit(cleanValues(values));
+    setFormError(null);
+
+    // 1. Check in the browser with the same rules the API uses.
+    const result = clientInputSchema.safeParse(values);
+    if (!result.success) {
+      setErrors(firstFieldErrors(z.flattenError(result.error).fieldErrors));
+      return;
+    }
+
+    // 2. Send to the API; show its messages if it still rejects the data.
+    setIsSaving(true);
+    try {
+      await onSubmit(result.data);
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setErrors(firstFieldErrors(error.fieldErrors));
+        setFormError(error.message);
+      } else {
+        setFormError("Could not reach the server. Check your connection and try again.");
+      }
+    } finally {
+      setIsSaving(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-1 flex-col">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-1 flex-col gap-4">
+      <FormError message={formError} />
+
       {/* ---- Fields ---- */}
       <div className="grid gap-4 px-4 sm:grid-cols-2">
         <Field label="First name" htmlFor="firstName" error={errors.firstName} required>
@@ -208,11 +206,12 @@ function ClientForm({ initialValues, submitLabel, onCancel, onSubmit }: ClientFo
           />
         </Field>
 
-        <Field label="Address" htmlFor="address" className="sm:col-span-2">
+        <Field label="Address" htmlFor="address" error={errors.address} className="sm:col-span-2">
           <Input
             id="address"
             value={values.address}
             onChange={(e) => setField("address", e.target.value)}
+            aria-invalid={Boolean(errors.address)}
             autoComplete="street-address"
           />
         </Field>
@@ -222,7 +221,7 @@ function ClientForm({ initialValues, submitLabel, onCancel, onSubmit }: ClientFo
             id="preferredContact"
             value={values.preferredContact}
             onChange={(e) => setField("preferredContact", e.target.value as PreferredContact)}
-            className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+            className={selectClassName}
           >
             {PREFERRED_CONTACT_OPTIONS.map((option) => (
               <option key={option} value={option}>
@@ -232,51 +231,28 @@ function ClientForm({ initialValues, submitLabel, onCancel, onSubmit }: ClientFo
           </select>
         </Field>
 
-        <Field label="Notes" htmlFor="notes" className="sm:col-span-2">
+        <Field label="Notes" htmlFor="notes" error={errors.notes} className="sm:col-span-2">
           <textarea
             id="notes"
             rows={4}
             value={values.notes}
             onChange={(e) => setField("notes", e.target.value)}
+            aria-invalid={Boolean(errors.notes)}
             placeholder="Scheduling preferences, payment notes, anything staff should know"
-            className="w-full rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+            className={textareaClassName}
           />
         </Field>
       </div>
 
       {/* ---- Actions ---- */}
       <SheetFooter className="flex-row justify-end">
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={isSaving}>
           Cancel
         </Button>
-        <Button type="submit">{submitLabel}</Button>
+        <Button type="submit" disabled={isSaving}>
+          {isSaving ? "Saving..." : submitLabel}
+        </Button>
       </SheetFooter>
     </form>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Small labelled-field wrapper
-// ---------------------------------------------------------------------------
-
-type FieldProps = {
-  label: string;
-  htmlFor: string;
-  error?: string;
-  required?: boolean;
-  className?: string;
-  children: React.ReactNode;
-};
-
-function Field({ label, htmlFor, error, required, className, children }: FieldProps) {
-  return (
-    <div className={`flex flex-col gap-1.5 ${className ?? ""}`}>
-      <label htmlFor={htmlFor} className="text-sm font-medium">
-        {label}
-        {required && <span className="text-destructive"> *</span>}
-      </label>
-      {children}
-      {error && <p className="text-xs text-destructive">{error}</p>}
-    </div>
   );
 }

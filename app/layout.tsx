@@ -2,10 +2,13 @@ import "./globals.css";
 import { Suspense } from "react";
 import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
-import { AppShell } from "@/components/AppShell";
+import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
+import { AppSidebar } from "@/components/AppSidebar";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
+// Note: don't call auth() / cookies() directly here. With cacheComponents on,
+// request data in the root layout must sit inside <Suspense> or the build fails.
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html

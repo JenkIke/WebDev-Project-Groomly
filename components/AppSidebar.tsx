@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -50,12 +51,48 @@ const menuItems = [
   },
 ];
 
-export function AppSidebar() {
+// Reads the current URL to highlight the active link. usePathname() must sit
+// inside <Suspense> (cacheComponents), so it lives in its own component.
+function ActiveNavLinks() {
   const pathname = usePathname();
   const router = useRouter();
   const { isMobile, state, toggleSidebar, setOpenMobile } = useSidebar();
   const collapsed = !isMobile && state === "collapsed";
+  return <NavLinks pathname={pathname} />;
+}
 
+// The menu links. While the URL is not known yet, pathname is null and no
+// link is highlighted, so the sidebar still renders straight away.
+function NavLinks({ pathname }: { pathname: string | null }) {
+  return (
+    <SidebarMenu>
+      {menuItems.map((item) => {
+        const isActive =
+          pathname !== null &&
+          (item.url === "/"
+            ? pathname === "/"
+            : pathname === item.url || pathname.startsWith(item.url + "/"));
+
+        return (
+          <SidebarMenuItem key={item.title}>
+            <Link href={item.url}>
+              <SidebarMenuButton
+                isActive={isActive}
+                tooltip={item.title}
+                className="hover:bg-blue-50 hover:text-blue-700 data-[active=true]:bg-blue-100 data-[active=true]:text-blue-700"
+              >
+                <item.icon className="size-4" />
+                <span>{item.title}</span>
+              </SidebarMenuButton>
+            </Link>
+          </SidebarMenuItem>
+        );
+      })}
+    </SidebarMenu>
+  );
+}
+
+export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
 
@@ -99,30 +136,9 @@ export function AppSidebar() {
           </SidebarGroupLabel>
 
           <SidebarGroupContent>
-            <SidebarMenu>
-              {menuItems.map((item) => {
-                const isActive =
-                  item.url === "/"
-                    ? pathname === "/"
-                    : pathname === item.url ||
-                    pathname.startsWith(item.url + "/");
-
-                return (
-                  <SidebarMenuItem key={item.title}>
-                    <Link href={item.url} onClick={() => setOpenMobile(false)}>
-                      <SidebarMenuButton
-                        isActive={isActive}
-                        tooltip={item.title}
-                        className="hover:bg-blue-50 hover:text-blue-700 data-[active=true]:bg-blue-100 data-[active=true]:text-blue-700"
-                      >
-                        <item.icon className="size-4" />
-                        <span>{item.title}</span>
-                      </SidebarMenuButton>
-                    </Link>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
+            <Suspense fallback={<NavLinks pathname={null} />}>
+              <ActiveNavLinks />
+            </Suspense>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>

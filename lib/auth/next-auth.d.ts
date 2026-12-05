@@ -11,6 +11,8 @@ declare module "next-auth" {
   }
 }
 
+// NextAuth v5 defines the JWT type in @auth/core, so the augmentation must
+// target that module ("next-auth/jwt" re-exports it but cannot be augmented).
 declare module "@auth/core/jwt" {
   interface JWT {
     id: string;

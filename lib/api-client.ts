@@ -1,0 +1,118 @@
+/*
+ * File: lib/api-client.ts
+ * Author: Isaac Jenkins (STAX OVERFLOWERS)
+ * Date: 2026-12-05
+ * Description: Typed functions the browser uses to call the Groomly REST API
+ * (/api/clients and /api/dogs), so components never build fetch requests by
+ * hand. Inputs are ids, search text and client or dog form values. Each
+ * function sends the matching HTTP method (GET, POST, PUT or DELETE) with a
+ * JSON body, waits for the response asynchronously and parses it. Outputs
+ * are the typed data from the server; a failed request throws an ApiError
+ * holding the status code, the server's message and any per-field messages,
+ * and a 401 (session expired) sends the user back to the login page.
+ */
+import type { Client, ClientInput, ClientSummary, Dog, DogInput, DogWithOwner } from "@/lib/clients";
+
+// ---------------------------------------------------------------------------
+// Error type and shared request function
+// ---------------------------------------------------------------------------
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+    public fieldErrors: Record<string, string[] | undefined> = {},
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(url, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init.headers },
+  });
+
+  if (response.status === 401) {
+    // Session expired: a full page load to /login (not router.push) also
+    // clears any data from the old session. This module has no router anyway.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/login");
+    throw new ApiError(401, "You need to sign in.");
+  }
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as {
+      error?: string;
+      fieldErrors?: Record<string, string[]>;
+    };
+    throw new ApiError(response.status, body.error ?? "Something went wrong.", body.fieldErrors);
+  }
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+const jsonBody = (value: unknown) => JSON.stringify(value);
+
+// ---------------------------------------------------------------------------
+// Clients
+// ---------------------------------------------------------------------------
+
+export type ClientPage = { clients: ClientSummary[]; total: number; page: number; pageSize: number };
+
+export function listClients(query: string, page: number, signal?: AbortSignal): Promise<ClientPage> {
+  const params = new URLSearchParams({ q: query, page: String(page) });
+  return request(`/api/clients?${params}`, { signal });
+}
+
+export function getClient(id: string, signal?: AbortSignal): Promise<{ client: Client; dogs: Dog[] }> {
+  return request(`/api/clients/${encodeURIComponent(id)}`, { signal });
+}
+
+export async function createClient(input: ClientInput): Promise<Client> {
+  const { client } = await request<{ client: Client }>("/api/clients", { method: "POST", body: jsonBody(input) });
+  return client;
+}
+
+export async function updateClient(id: string, input: ClientInput): Promise<Client> {
+  const { client } = await request<{ client: Client }>(`/api/clients/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: jsonBody(input),
+  });
+  return client;
+}
+
+export function deleteClient(id: string): Promise<void> {
+  return request(`/api/clients/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+// ---------------------------------------------------------------------------
+// Dogs
+// ---------------------------------------------------------------------------
+
+/** Search dogs by name, breed or owner (for the appointment booking form). */
+export async function searchDogs(query: string, signal?: AbortSignal): Promise<DogWithOwner[]> {
+  const { dogs } = await request<{ dogs: DogWithOwner[] }>(`/api/dogs?${new URLSearchParams({ q: query })}`, {
+    signal,
+  });
+  return dogs;
+}
+
+export async function createDog(clientId: string, input: DogInput): Promise<Dog> {
+  const { dog } = await request<{ dog: Dog }>("/api/dogs", {
+    method: "POST",
+    body: jsonBody({ ...input, clientId }),
+  });
+  return dog;
+}
+
+export async function updateDog(id: string, input: DogInput): Promise<Dog> {
+  const { dog } = await request<{ dog: Dog }>(`/api/dogs/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: jsonBody(input),
+  });
+  return dog;
+}
+
+export function deleteDog(id: string): Promise<void> {
+  return request(`/api/dogs/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
