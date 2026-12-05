@@ -1,4 +1,5 @@
 import "./globals.css";
+import { Suspense } from "react";
 import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { SidebarProvider, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
@@ -15,26 +16,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={cn("font-sans", geist.variable)}
     >
       <body className="min-h-screen">
-        <SidebarProvider>
-          <AppSidebar />
-
-          <SidebarInset className="min-w-0">
-            {/* Header with sidebar toggle */}
-            <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-              <SidebarTrigger />
-
-              <span className="text-sm font-medium text-muted-foreground">
-                Groomly
-              </span>
-            </header>
-
-            {/* Content of the selected page */}
-            <main className="flex-1 min-w-0">
-              
-              {children}
-            </main>
-          </SidebarInset>
-        </SidebarProvider>
+        <Suspense fallback={<div className="min-h-screen" />}>
+          <AppShell>{children}</AppShell>
+        </Suspense>
       </body>
     </html>
   );

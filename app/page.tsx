@@ -1,15 +1,14 @@
 import { Suspense } from "react";
 import MonthCalender from "@/components/MonthCalender";
+
 const Home = () => {
   return (
-    <main className="max-w-5xl mx-auto p-6">
-      <h2 className="text-2xl font-bold mb-4">Dashboard</h2>
-      <Suspense fallback={<p>Loading calender...</p>}>
-        <MonthCalender/>
+    <div className="flex h-svh min-h-140 flex-col">
+      <Suspense fallback={<p className="p-6">Loading calender...</p>}>
+        <MonthCalender />
       </Suspense>
-    </main>
-  )
+    </div>
+  );
 };
-
 
 export default Home;
