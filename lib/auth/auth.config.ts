@@ -21,6 +21,9 @@ export const authConfig = {
     // true = allow, false = redirect to /login.
     authorized({ auth, request: { nextUrl } }) {
       const loggedIn = !!auth?.user;
+      // API routes check the session themselves and answer 401 as JSON;
+      // redirecting a fetch() to the login page would break the browser code.
+      if (nextUrl.pathname.startsWith("/api/")) return true;
       if (PUBLIC_PATHS.includes(nextUrl.pathname)) {
         // Already signed in? Skip the login / sign-up pages.
         return loggedIn ? Response.redirect(new URL("/", nextUrl)) : true;
