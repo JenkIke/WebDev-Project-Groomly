@@ -3,6 +3,7 @@
 import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { SignOutButton } from "@/components/SignOutButton";
 import {
   CalendarDays,
   LayoutDashboard,
@@ -184,29 +185,45 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      {/* Footer: Settings link, then the collapse button */}
+
+      {/* Footer: Settings, Sign out and Collapse sidebar */}
       <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:p-2">
-        {/* Same NavLinks as the main menu, so Settings gets the same blue
-            hover and active highlight */}
+
+        {/* Settings navigation */}
         <Suspense fallback={<NavLinks items={footerItems} pathname={null} />}>
           <ActiveNavLinks items={footerItems} />
         </Suspense>
+
         <SidebarMenu>
+
+          {/* Sign out button */}
+          <SidebarMenuItem>
+            <SignOutButton />
+          </SidebarMenuItem>
+
+          {/* Collapse or expand sidebar */}
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
-              tooltip="Expand sidebar"
+              tooltip={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               onClick={toggleSidebar}
               className="hover:bg-blue-50 hover:text-blue-700 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:justify-center"
             >
-              {collapsed ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
+              {collapsed ? (
+                <PanelLeftOpen className="size-5" />
+              ) : (
+                <PanelLeftClose className="size-5" />
+              )}
+
               <span className="group-data-[collapsible=icon]:hidden">
                 {isMobile ? "Close menu" : "Collapse sidebar"}
               </span>
             </SidebarMenuButton>
           </SidebarMenuItem>
+
         </SidebarMenu>
       </SidebarFooter>
+
     </Sidebar>
   );
 }
