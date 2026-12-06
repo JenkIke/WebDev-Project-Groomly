@@ -13,6 +13,7 @@
  */
 import type { Client, ClientInput, ClientSummary, Dog, DogInput, DogWithOwner } from "@/lib/clients";
 import type { Settings } from "@/lib/settings";
+import type { ReminderResponse } from "@/lib/reminders";
 
 // ---------------------------------------------------------------------------
 // Error type and shared request function
@@ -163,4 +164,19 @@ export type TestRemindersResult = {
 /** DEV ONLY: sends a test reminder (fake appointment) to the chosen clients. */
 export function sendTestReminders(clientIds: string[]): Promise<TestRemindersResult> {
   return request("/api/dev/test-reminders", { method: "POST", body: jsonBody({ clientIds }) });
+}
+
+// ---------------------------------------------------------------------------
+// Reminders
+// ---------------------------------------------------------------------------
+
+// Retrieve appointment reminders for the signed-in user.
+// Retrieve reminders belonging to the signed-in user.
+export function listReminders(
+  signal?: AbortSignal
+): Promise<ReminderResponse> {
+  return request<ReminderResponse>("/api/reminders", {
+    signal,
+    cache: "no-store",
+  });
 }
