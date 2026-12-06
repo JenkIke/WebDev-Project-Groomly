@@ -1,5 +1,8 @@
-const Reminders = () => {
-  return <h1 className="text-2xl font-bold">Reminders</h1>
-};
+import type { Metadata } from "next";
+import { ReminderDashboard } from "../../components/reminders/ReminderDashboard";
 
-export default Reminders;
+export const metadata: Metadata = { title: "Reminders · Groomly" };
+
+export default function RemindersPage() {
+  return <ReminderDashboard />;
+}
