@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect } from "react";
 import Link from "next/link";
+import { SignOutButton } from "@/components/SignOutButton";
 import { usePathname, useRouter } from "next/navigation";
 import { SignOutButton } from "@/components/SignOutButton";
 import {
@@ -186,22 +187,20 @@ export function AppSidebar() {
       </SidebarContent>
 
 
-      {/* Footer: Settings, Sign out and Collapse sidebar */}
+      {/* Footer navigation */}
       <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:p-2">
-
-        {/* Settings navigation */}
+        {/* Settings */}
         <Suspense fallback={<NavLinks items={footerItems} pathname={null} />}>
           <ActiveNavLinks items={footerItems} />
         </Suspense>
 
         <SidebarMenu>
-
-          {/* Sign out button */}
+          {/* Sign out */}
           <SidebarMenuItem>
             <SignOutButton />
           </SidebarMenuItem>
 
-          {/* Collapse or expand sidebar */}
+          {/* Expand or collapse the sidebar */}
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
