@@ -38,6 +38,8 @@ export async function GET(request: Request) {
     where: {
       status: "BOOKED",
       startTime: { gte: now, lte: in24h },
+      // Skip groomers who turned the daily schedule off on their Settings page
+      owner: { scheduleEmailsEnabled: true },
     },
     include: {
       owner: true,
@@ -56,7 +58,12 @@ export async function GET(request: Request) {
   for (const appt of appointments) {
     // First appointment for this groomer? Create their empty group.
     if (!byGroomer.has(appt.ownerId)) {
-      byGroomer.set(appt.ownerId, { name: appt.owner.name, email: appt.owner.email, items: [] });
+      byGroomer.set(appt.ownerId, {
+        name: appt.owner.name,
+        // The email set on the Settings page, or the login email if none
+        email: appt.owner.notificationEmail ?? appt.owner.email,
+        items: [],
+      });
     }
     // Add this appointment to the groomer's list
     byGroomer.get(appt.ownerId)!.items.push({

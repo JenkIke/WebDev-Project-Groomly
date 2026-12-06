@@ -32,15 +32,22 @@ export type Client = {
   firstName: string;
   lastName: string;
   phone: string; // stored as digits only, e.g. "4035550142"
+  phoneCountryCode: string; // digits only, e.g. "1" for +1 (Canada/US)
   email: string;
   address: string;
   preferredContact: PreferredContact;
   notes: string;
   createdAt: string; // ISO timestamp (UTC)
+  emailOptOut: boolean;  // true = no reminder emails (client clicked opt out, or staff set it)
+  emailOptOutAt: string; // ISO timestamp of the opt-out, or "" when opted in
 };
 
-/** The editable fields of a client (what POST and PUT /api/clients accept). */
-export type ClientInput = Omit<Client, "id" | "createdAt">;
+/**
+ * The editable fields of a client (what POST and PUT /api/clients accept).
+ * The email opt-out isn't part of the edit form: it changes through its own
+ * endpoint, PUT /api/clients/[id]/email-preference.
+ */
+export type ClientInput = Omit<Client, "id" | "createdAt" | "emailOptOut" | "emailOptOutAt">;
 
 /** A client row in the list, with the names of their dogs. */
 export type ClientSummary = Client & { dogs: { id: string; name: string }[] };
@@ -124,6 +131,40 @@ export function formatPhone(phone: string): string {
   const digits = normalizePhone(phone);
   if (digits.length !== 10) return phone; // leave unusual numbers as entered
   return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+}
+
+/** Phone numbers are typed as 10 digits; the country code goes in its own box. */
+export const PHONE_DIGITS = 10;
+export const DEFAULT_COUNTRY_CODE = "1";
+
+/**
+ * Formats a phone number WHILE it's being typed: keeps only digits, stops at
+ * 10, and adds the dashes as you go. "4035" -> "403-5", "4035550142" ->
+ * "403-555-0142". Used by the PhoneInput box on every form.
+ */
+export function formatPhoneInput(value: string): string {
+  const digits = digitsOnly(value).slice(0, PHONE_DIGITS);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+}
+
+/** A country calling code is 1 to 3 digits: "1" (Canada/US), "44" (UK), "852"... */
+export function isValidCountryCode(code: string): boolean {
+  return /^\d{1,3}$/.test(code);
+}
+
+/** Phone with its country code for display: ("1", "4035550142") -> "+1 403-555-0142". */
+export function formatPhoneWithCode(countryCode: string, phone: string): string {
+  return `+${countryCode || DEFAULT_COUNTRY_CODE} ${formatPhone(phone)}`;
+}
+
+/**
+ * A "tel:" link opens the phone's dialer with the number filled in. It needs
+ * the full international number with no spaces or dashes: "tel:+14035550142".
+ */
+export function telHref(countryCode: string, phone: string): string {
+  return `tel:+${countryCode || DEFAULT_COUNTRY_CODE}${normalizePhone(phone)}`;
 }
 
 // ---------------------------------------------------------------------------

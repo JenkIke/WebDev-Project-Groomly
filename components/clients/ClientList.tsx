@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ClientFormSheet } from "@/components/clients/ClientFormSheet";
 import { createClient, listClients, type ClientPage } from "@/lib/api-client";
-import { CLIENTS_PAGE_SIZE, PREFERRED_CONTACT_LABELS, clientSortName, formatPhone } from "@/lib/clients";
+import { CLIENTS_PAGE_SIZE, PREFERRED_CONTACT_LABELS, clientSortName, formatPhoneWithCode } from "@/lib/clients";
 
 /** How long to wait after the last keystroke before searching. */
 const SEARCH_DELAY_MS = 300;
@@ -163,8 +163,14 @@ export function ClientList() {
                         {clientSortName(client)}
                       </Link>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">{formatPhone(client.phone)}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{client.email || "—"}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{formatPhoneWithCode(client.phoneCountryCode, client.phone)}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {client.email || "—"}
+                      {/* Opted out of reminder emails (link in an email, or set by staff) */}
+                      {client.emailOptOut && (
+                        <span className="ml-2 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-amber-800">Emails off</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       {client.dogs.length > 0 ? client.dogs.map((dog) => dog.name).join(", ") : "—"}
                     </td>
@@ -185,8 +191,13 @@ export function ClientList() {
                   href={`/clients/${client.id}`}
                   className="block rounded-lg border p-3 transition-colors hover:bg-muted/40"
                 >
-                  <p className="font-medium">{clientSortName(client)}</p>
-                  <p className="text-sm">{formatPhone(client.phone)}</p>
+                  <p className="font-medium">
+                    {clientSortName(client)}
+                    {client.emailOptOut && (
+                      <span className="ml-2 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-amber-800">Emails off</span>
+                    )}
+                  </p>
+                  <p className="text-sm">{formatPhoneWithCode(client.phoneCountryCode, client.phone)}</p>
                   <p className="text-sm text-muted-foreground">
                     {client.dogs.length > 0 ? `Dogs: ${client.dogs.map((dog) => dog.name).join(", ")}` : "No dogs yet"}
                   </p>

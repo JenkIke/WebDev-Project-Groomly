@@ -3,7 +3,7 @@
  * Author: Isaac Jenkins (STAX OVERFLOWERS)
  * Date: 2026-12-05
  * Description: Typed functions the browser uses to call the Groomly REST API
- * (/api/clients and /api/dogs), so components never build fetch requests by
+ * (/api/clients, /api/dogs and /api/settings), so components never build fetch requests by
  * hand. Inputs are ids, search text and client or dog form values. Each
  * function sends the matching HTTP method (GET, POST, PUT or DELETE) with a
  * JSON body, waits for the response asynchronously and parses it. Outputs
@@ -12,6 +12,7 @@
  * and a 401 (session expired) sends the user back to the login page.
  */
 import type { Client, ClientInput, ClientSummary, Dog, DogInput, DogWithOwner } from "@/lib/clients";
+import type { Settings } from "@/lib/settings";
 
 // ---------------------------------------------------------------------------
 // Error type and shared request function
@@ -85,6 +86,15 @@ export function deleteClient(id: string): Promise<void> {
   return request(`/api/clients/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
+/** Opts a client out of (true) or back into (false) reminder emails. */
+export async function setClientEmailOptOut(id: string, optedOut: boolean): Promise<Client> {
+  const { client } = await request<{ client: Client }>(`/api/clients/${encodeURIComponent(id)}/email-preference`, {
+    method: "PUT",
+    body: jsonBody({ optedOut }),
+  });
+  return client;
+}
+
 // ---------------------------------------------------------------------------
 // Dogs
 // ---------------------------------------------------------------------------
@@ -115,4 +125,42 @@ export async function updateDog(id: string, input: DogInput): Promise<Dog> {
 
 export function deleteDog(id: string): Promise<void> {
   return request(`/api/dogs/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+// ---------------------------------------------------------------------------
+// Settings (the signed-in groomer's own)
+// ---------------------------------------------------------------------------
+
+/** The settings plus the account's name and login email (read-only, for hints and the preview). */
+export type SettingsResponse = { settings: Settings; account: { name: string; email: string } };
+
+export function getSettings(signal?: AbortSignal): Promise<SettingsResponse> {
+  return request("/api/settings", { signal });
+}
+
+export function updateSettings(input: Settings): Promise<SettingsResponse> {
+  return request("/api/settings", { method: "PUT", body: jsonBody(input) });
+}
+
+/**
+ * "Send a test email" on the Settings page: emails the groomer (only them) a
+ * reminder built from the form values, saved or not. Returns where it went.
+ */
+export function sendSettingsTestEmail(input: Settings): Promise<{ sentTo: string }> {
+  return request("/api/settings/test-email", { method: "POST", body: jsonBody(input) });
+}
+
+// ---------------------------------------------------------------------------
+// Developer tools (blocked in production)
+// ---------------------------------------------------------------------------
+
+export type TestRemindersResult = {
+  sent: string[]; // client names that were emailed
+  skipped: { name: string; reason: string }[]; // no email, or opted out
+  failed: string[]; // Gmail refused (check the terminal for the error)
+};
+
+/** DEV ONLY: sends a test reminder (fake appointment) to the chosen clients. */
+export function sendTestReminders(clientIds: string[]): Promise<TestRemindersResult> {
+  return request("/api/dev/test-reminders", { method: "POST", body: jsonBody({ clientIds }) });
 }

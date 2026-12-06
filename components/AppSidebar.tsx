@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -11,6 +11,7 @@ import {
   Bell,
   PanelLeftClose,
   PanelLeftOpen,
+  Settings,
 } from "lucide-react";
 
 import {
@@ -51,22 +52,34 @@ const menuItems = [
   },
 ];
 
+// Links pinned to the bottom of the sidebar, above "Collapse sidebar"
+const footerItems = [
+  {
+    title: "Settings",
+    url: "/settings",
+    icon: Settings,
+  },
+];
+
+type NavItem = (typeof menuItems)[number];
+
 // Reads the current URL to highlight the active link. usePathname() must sit
 // inside <Suspense> (cacheComponents), so it lives in its own component.
-function ActiveNavLinks() {
+// `items` says which list to draw: menuItems (top) or footerItems (bottom).
+function ActiveNavLinks({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const { isMobile, state, toggleSidebar, setOpenMobile } = useSidebar();
-  const collapsed = !isMobile && state === "collapsed";
-  return <NavLinks pathname={pathname} />;
+  return <NavLinks items={items} pathname={pathname} />;
 }
 
 // The menu links. While the URL is not known yet, pathname is null and no
 // link is highlighted, so the sidebar still renders straight away.
-function NavLinks({ pathname }: { pathname: string | null }) {
+function NavLinks({ items, pathname }: { items: NavItem[]; pathname: string | null }) {
+  // Used below to close the sidebar on phones after a link is tapped
+  const { setOpenMobile } = useSidebar();
+
   return (
     <SidebarMenu>
-      {menuItems.map((item) => {
+      {items.map((item) => {
         const isActive =
           pathname !== null &&
           (item.url === "/"
@@ -75,11 +88,13 @@ function NavLinks({ pathname }: { pathname: string | null }) {
 
         return (
           <SidebarMenuItem key={item.title}>
-            <Link href={item.url}>
+            <Link href={item.url} onClick={() => setOpenMobile(false)}>
               <SidebarMenuButton
                 isActive={isActive}
                 tooltip={item.title}
-                className="hover:bg-blue-50 hover:text-blue-700 data-[active=true]:bg-blue-100 data-[active=true]:text-blue-700"
+                // data-active: (not data-[active=true]:) because the sidebar
+                // marks the current page with an empty data-active="" attribute
+                className="hover:bg-blue-50 hover:text-blue-700 data-active:bg-blue-100 data-active:text-blue-700"
               >
                 <item.icon className="size-4" />
                 <span>{item.title}</span>
@@ -92,7 +107,33 @@ function NavLinks({ pathname }: { pathname: string | null }) {
   );
 }
 
+// Screens this wide or wider (Tailwind's xl) count as a computer.
+const COMPUTER_QUERY = "(min-width: 1280px)";
+
 export function AppSidebar() {
+  // Used by the logo (router) and the collapse button in the footer
+  const router = useRouter();
+  const { isMobile, state, toggleSidebar, setOpen } = useSidebar();
+  const collapsed = !isMobile && state === "collapsed";
+
+  // How the sidebar starts, by screen size:
+  //   phone (under 768px)        -> hidden, opened with the round blue menu button
+  //   tablet (768px to 1279px)   -> collapsed to icons
+  //   computer (1280px and up)   -> fully open
+  // matchMedia checks the screen width; the "change" listener re-runs this
+  // when the width crosses 1280px (e.g. turning a tablet sideways or resizing
+  // the window). The user can still open or collapse it with the button.
+  useEffect(() => {
+    const computer = window.matchMedia(COMPUTER_QUERY);
+    const apply = () => setOpen(computer.matches);
+    apply();
+    computer.addEventListener("change", apply);
+    return () => computer.removeEventListener("change", apply);
+    // Only run once on load: setOpen changes every time the sidebar opens or
+    // closes, and re-running then would undo the user's own click.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <Sidebar collapsible="icon">
 
@@ -136,15 +177,20 @@ export function AppSidebar() {
           </SidebarGroupLabel>
 
           <SidebarGroupContent>
-            <Suspense fallback={<NavLinks pathname={null} />}>
-              <ActiveNavLinks />
+            <Suspense fallback={<NavLinks items={menuItems} pathname={null} />}>
+              <ActiveNavLinks items={menuItems} />
             </Suspense>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
 
-      {/* Footer information */}
+      {/* Footer: Settings link, then the collapse button */}
       <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:p-2">
+        {/* Same NavLinks as the main menu, so Settings gets the same blue
+            hover and active highlight */}
+        <Suspense fallback={<NavLinks items={footerItems} pathname={null} />}>
+          <ActiveNavLinks items={footerItems} />
+        </Suspense>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton

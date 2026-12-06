@@ -28,11 +28,14 @@ export function toClientJson(row: ClientRow): Client {
     firstName: row.firstName,
     lastName: row.lastName,
     phone: row.phone,
+    phoneCountryCode: row.phoneCountryCode,
     email: row.email ?? "",
     address: row.address ?? "",
     preferredContact: row.preferredContact,
     notes: row.notes ?? "",
     createdAt: row.createdAt.toISOString(),
+    emailOptOut: row.emailOptOut,
+    emailOptOutAt: row.emailOptOutAt ? row.emailOptOutAt.toISOString() : "",
   };
 }
 
@@ -72,6 +75,7 @@ export function toClientData(input: ClientInput) {
     firstName: input.firstName,
     lastName: input.lastName,
     phone: normalizePhone(input.phone),
+    phoneCountryCode: input.phoneCountryCode,
     email: emptyToNull(input.email.toLowerCase()),
     address: emptyToNull(input.address),
     preferredContact: input.preferredContact,
@@ -95,8 +99,8 @@ export function toDogData(input: DogInput) {
 
 /** The editable fields of a stored client, used to merge a PATCH before re-validating. */
 export function clientInputFromJson(client: Client): ClientInput {
-  const { firstName, lastName, phone, email, address, preferredContact, notes } = client;
-  return { firstName, lastName, phone, email, address, preferredContact, notes };
+  const { firstName, lastName, phone, phoneCountryCode, email, address, preferredContact, notes } = client;
+  return { firstName, lastName, phone, phoneCountryCode, email, address, preferredContact, notes };
 }
 
 /** The editable fields of a stored dog, used to merge a PATCH before re-validating. */

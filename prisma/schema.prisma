@@ -36,6 +36,22 @@ model User {
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
 
+  // Settings page (/settings). All optional: null means "use the default".
+  scheduleEmailsEnabled  Boolean @default(true) // opt in/out of the daily schedule email
+  clientRemindersEnabled Boolean @default(true) // opt in/out of reminder emails to clients
+  notificationEmail String? // where the daily schedule goes; null = the login email
+  businessPhone     String? // digits only, shown to clients in reminder emails
+  businessPhoneCountryCode String @default("1") // the +1 in front of the phone
+  businessAddress   String? // shown to clients with a Google Maps link
+  businessPostalCode String? // e.g. "T2M 0L4", added to the address for Get directions
+  emailSubject      String? // client reminder wording; null = built-in default
+  emailMessage      String?
+  emailSignOff      String?
+  emailHeading      String? // big title in the email, e.g. "See you soon, {dog}!"
+  emailLabelWhen     String? // detail row labels; null = "When" / "Services" / "Groomer"
+  emailLabelServices String?
+  emailLabelGroomer  String?
+
   clients      Client[]
   dogs         Dog[]
   services     Service[]
@@ -49,11 +65,16 @@ model Client {
   firstName        String
   lastName         String
   phone            String
+  phoneCountryCode String           @default("1") // the +1 in front of the phone
   email            String?
   address          String?
   preferredContact PreferredContact @default(EMAIL)
   notes            String?
   createdAt        DateTime         @default(now())
+  // Reminder email opt-out: set by the client (link in the email) or by
+  // staff on the client's page. Opted-out clients get no reminder emails.
+  emailOptOut      Boolean          @default(false)
+  emailOptOutAt    DateTime?        // when they opted out; null when opted in
 
   owner User  @relation(fields: [ownerId], references: [id])
   dogs  Dog[]

@@ -12,7 +12,7 @@ export function MobileSidebarButton() {
       type="button"
       onClick={() => setOpenMobile(true)}
       aria-label="Open menu"
-      className="fixed bottom-4 left-4 z-40 flex size-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg ring-4 ring-white/80 transition-transform active:scale-95 lg:hidden"
+      className="fixed bottom-4 left-4 z-40 flex size-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg ring-4 ring-white/80 transition-transform active:scale-95 md:hidden"
     >
       <Menu className="size-6" />
     </button>

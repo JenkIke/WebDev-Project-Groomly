@@ -17,6 +17,8 @@ import { prisma } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { clientReminderEmail } from "@/lib/email-templates";
 import { isCronAuthorized } from "@/lib/cron-auth";
+import { unsubscribeUrls } from "@/lib/unsubscribe";
+import { settingsFromRow } from "@/lib/settings";
 
 export async function GET(request: Request) {
   // 1. SECURITY: only cron-job.org (which knows CRON_SECRET) gets in.
@@ -34,6 +36,12 @@ export async function GET(request: Request) {
       status: "BOOKED",                     // skip cancelled / completed / no-show
       reminderSentAt: null,                 // skip ones already reminded
       startTime: { gte: now, lte: in24h },  // starts within the next 24h
+      // Skip groomers who turned client reminders off on their Settings page.
+      // Their appointments aren't claimed, so if they turn reminders back on,
+      // upcoming appointments still get one.
+      owner: { clientRemindersEnabled: true },
+      // Skip clients who opted out (link in an email, or staff on their page)
+      dog: { client: { emailOptOut: false } },
     },
     // `include` pulls related rows in the same query (like an SQL JOIN)
     include: {
@@ -67,16 +75,25 @@ export async function GET(request: Request) {
       continue;
     }
 
+    // This client's personal opt-out links. The origin (website address) comes
+    // from this request, so links point to the deployed site in production
+    // and to localhost when testing.
+    const optOut = unsubscribeUrls(new URL(request.url).origin, client.id);
+
     try {
       // 5. Email the client
       await sendEmail({
         to: client.email,
+        oneClickUnsubscribeUrl: optOut.oneClick,
         ...clientReminderEmail({
+          unsubscribeUrl: optOut.page,
           clientName: `${client.firstName} ${client.lastName}`,
           dogName: appt.dog.name,
           groomerName: appt.owner.name,
           startTime: appt.startTime,
           services: appt.services.map((s) => s.service.name),
+          // The groomer's Settings page values (null = not set → "")
+          settings: settingsFromRow(appt.owner),
         }),
       });
       sent++;
