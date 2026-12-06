@@ -22,18 +22,29 @@ type SendEmailArgs = {
     subject: string; // the subject line
     html: string;    // the styled version most inboxes show
     text: string;    // plain-text fallback (some apps only show this; also helps avoid spam)
+    // Optional one-click unsubscribe link (lib/unsubscribe.ts). When given,
+    // Gmail, Yahoo and others can show their own "Unsubscribe" button.
+    oneClickUnsubscribeUrl?: string;
 };
 
 // The one function the rest of the app uses to send mail.
 // It returns a Promise: `await` it, and wrap it in try/catch, because it
 // throws if Gmail rejects the login or the address is invalid.
-export async function sendEmail({to, subject, html, text}: SendEmailArgs){
+export async function sendEmail({to, subject, html, text, oneClickUnsubscribeUrl}: SendEmailArgs){
     return transporter.sendMail({
         // Display name + the real sending address. Must be your Gmail address,
         // otherwise Gmail rewrites it or the email looks like spam.
         from: `"Groomly" <${process.env.GMAIL_USER}>`,
         to,
         subject,
+        // Standard email headers for unsubscribing (RFC 8058). The inbox's own
+        // "Unsubscribe" button sends a POST to this URL (app/api/unsubscribe).
+        headers: oneClickUnsubscribeUrl
+            ? {
+                "List-Unsubscribe": `<${oneClickUnsubscribeUrl}>`,
+                "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+            }
+            : undefined,
         html,
         text,
         // The logo and icons travel INSIDE the email as "inline attachments".

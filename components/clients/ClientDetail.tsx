@@ -17,9 +17,10 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, Mail, MapPin, MessageSquare, Pencil, Phone, Plus, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ClientFormSheet } from "@/components/clients/ClientFormSheet";
+import { Switch } from "@/components/Switch";
 import { DogCard } from "@/components/dogs/DogCard";
 import { DogFormSheet } from "@/components/dogs/DogFormSheet";
 import {
@@ -28,13 +29,15 @@ import {
   deleteClient,
   deleteDog,
   getClient,
+  setClientEmailOptOut,
   updateClient,
   updateDog,
 } from "@/lib/api-client";
 import {
   PREFERRED_CONTACT_LABELS,
   clientFullName,
-  formatPhone,
+  formatPhoneWithCode,
+  telHref,
   formatTimestampDate,
   type Client,
   type ClientInput,
@@ -236,8 +239,8 @@ export function ClientDetail({ params }: ClientDetailProps) {
           <h2 className="font-semibold">Contact</h2>
           <ul className="flex flex-col gap-3 text-sm">
             <ContactRow icon={<Phone className="size-4" />} label="Phone">
-              <a href={`tel:${client.phone}`} className="hover:underline">
-                {formatPhone(client.phone)}
+              <a href={telHref(client.phoneCountryCode, client.phone)} className="hover:underline">
+                {formatPhoneWithCode(client.phoneCountryCode, client.phone)}
               </a>
             </ContactRow>
             <ContactRow icon={<Mail className="size-4" />} label="Email">
@@ -256,6 +259,9 @@ export function ClientDetail({ params }: ClientDetailProps) {
               {PREFERRED_CONTACT_LABELS[client.preferredContact]}
             </ContactRow>
           </ul>
+
+          {/* Reminder email opt-in / opt-out (see EmailPreference below) */}
+          <EmailPreference client={client} onChange={setClient} />
 
           <div className="border-t pt-4">
             <h2 className="mb-1 font-semibold">Notes</h2>
@@ -327,5 +333,82 @@ function ContactRow({ icon, label, children }: ContactRowProps) {
         <div>{children}</div>
       </div>
     </li>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Reminder email opt-in / opt-out
+// ---------------------------------------------------------------------------
+
+type EmailPreferenceProps = {
+  client: Client;
+  onChange: (client: Client) => void; // gives the parent the updated client
+};
+
+/**
+ * Shows whether this client gets reminder emails, with a button to change it.
+ * A client opts out with the link in a reminder email; staff can opt them
+ * back in here (or opt them out, e.g. if they ask by phone).
+ */
+function EmailPreference({ client, onChange }: EmailPreferenceProps) {
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function change(optedOut: boolean) {
+    setIsSaving(true);
+    setError(null);
+    try {
+      onChange(await setClientEmailOptOut(client.id, optedOut));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not save. Please try again.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  // ON = gets reminder emails, OFF = opted out. One click flips it and saves.
+  const receivesEmails = !client.emailOptOut;
+  // Nothing to switch on when there's no email (unless they're opted out,
+  // so staff can still clear an old opt-out)
+  const noEmail = !client.email && !client.emailOptOut;
+
+  return (
+    // Amber when opted out so it stands out; plain border when opted in
+    <div
+      className={`flex flex-col gap-1 rounded-lg border p-3 text-sm ${
+        client.emailOptOut ? "border-amber-200 bg-amber-50 text-amber-900" : ""
+      }`}
+    >
+      {/* Label on the left, switch on the right. min-w-0 lets the text wrap
+          in the narrow contact card on tablets instead of pushing the switch out. */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 gap-2">
+          {receivesEmails ? (
+            <Bell className="mt-0.5 size-4 shrink-0 text-blue-600" />
+          ) : (
+            <BellOff className="mt-0.5 size-4 shrink-0" />
+          )}
+          <div className="min-w-0">
+            <p className="font-medium">Reminder emails</p>
+            <p className={client.emailOptOut ? "" : "text-muted-foreground"}>
+              {noEmail
+                ? "No email on file."
+                : client.emailOptOut
+                  ? `Opted out since ${formatTimestampDate(client.emailOptOutAt)}.`
+                  : isSaving
+                    ? "Saving..."
+                    : "On: sent about 24 hours before each appointment."}
+            </p>
+          </div>
+        </div>
+        <Switch
+          checked={receivesEmails && !noEmail}
+          onChange={(on) => change(!on)} // switch ON means NOT opted out
+          disabled={isSaving || noEmail}
+          label="Reminder emails"
+        />
+      </div>
+      {error && <p className="text-xs text-destructive">{error}</p>}
+    </div>
   );
 }

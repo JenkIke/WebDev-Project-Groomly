@@ -7,26 +7,18 @@
 // tags, flexbox and most modern CSS. That's why this uses old-school <table>
 // layouts and inline style="..." on every element: it's the only approach
 // that looks the same in every inbox.
+//
+// This file has no database or server-only imports, so the Settings page can
+// also use it in the browser for its live preview.
 import { LOGO_CID, PAW_CID, PIN_CID } from "@/lib/email-images";
+import { formatPhoneWithCode, telHref } from "@/lib/clients";
+import { emailWording, fillPlaceholders, fullAddress, type Settings } from "@/lib/settings";
 
-// ---------------------------------------------------------------------------
-// SALON INFO: edit these to your real business details.
-// (Later, when every groomer account has its own address and phone, add
-// those fields to the User model and pass them in through ReminderInfo instead.)
-// ---------------------------------------------------------------------------
-const SALON = {
-  name: "Groomly",
-  address: "1301 16 Ave NW, Calgary, AB T2M 0L4", // ← replace with the real address
-  phone: "(403) 555-0123",                         // ← replace with the real phone number
-};
+// The groomer's address, phone and wording now come from their Settings page
+// (saved on the User row), passed in through ReminderInfo.settings.
 
-// A "tel:" link makes phones open the dialer with the number filled in
-// (on a computer it offers Skype/FaceTime/etc.). It needs digits only, plus
-// the country code: "(403) 555-0123" → "tel:+14035550123".
-// \D means "any character that is NOT a digit", so this deletes ( ) - and spaces.
-function telLink(phone: string) {
-  return `tel:+1${phone.replace(/\D/g, "")}`;
-}
+// Tap-to-call links ("tel:+14035550123") come from telHref() in lib/clients.ts,
+// which puts the groomer's country code in front of the number.
 
 // Brand colours (blue-600 is the sidebar logo colour)
 const BLUE = "#2563eb";
@@ -69,7 +61,31 @@ export type ReminderInfo = {
   groomerName: string;
   startTime: Date;
   services: string[]; // e.g. ["Full Groom", "Nail Trim"]
+  // The groomer's own phone, address and wording, from their Settings page
+  settings: Pick<
+    Settings,
+    | "businessPhone"
+    | "businessPhoneCountryCode"
+    | "businessAddress"
+    | "businessPostalCode"
+    | "emailSubject"
+    | "emailMessage"
+    | "emailSignOff"
+    | "emailHeading"
+    | "emailLabelWhen"
+    | "emailLabelServices"
+    | "emailLabelGroomer"
+  >;
+  // The client's personal "Opt out of these emails" link (lib/unsubscribe.ts).
+  // Optional so previews can leave it out; real reminders always pass it.
+  unsubscribeUrl?: string;
 };
+
+// Turns text the groomer typed into safe HTML: escape it first (so "<" can't
+// break the email), then turn each new line into a <br> line break.
+function textToHtml(text: string) {
+  return escapeHtml(text).replace(/\n/g, "<br>");
+}
 
 // ---------------------------------------------------------------------------
 // SHARED LAYOUT: logo header + white card + no-reply footer.
@@ -167,44 +183,49 @@ function detailRow(label: string, valueHtml: string) {
 export function clientReminderEmail(info: ReminderInfo) {
   const when = formatTime(info.startTime);
   const services = info.services.join(", ") || "Grooming";
-  const maps = mapsLink(SALON.address);
+  const { businessPhone, businessPhoneCountryCode } = info.settings;
+  // Street + postal code in one line, e.g. "1301 16 Ave NW, Calgary, AB T2M 0L4".
+  // The postal code is what makes Google Maps find the exact building.
+  const businessAddress = fullAddress(info.settings.businessAddress, info.settings.businessPostalCode);
+
+  // ---- The groomer's wording, with placeholders filled in ----
+  // emailWording() picks the groomer's own text, or the default if they left
+  // it empty. fillPlaceholders() swaps {client}, {dog}, {groomer} for real names.
+  const names = { client: info.clientName, dog: info.dogName, groomer: info.groomerName };
+  const wording = emailWording(info.settings);
+  const subject = fillPlaceholders(wording.subject, names);
+  const message = fillPlaceholders(wording.message, names);
+  const signOff = fillPlaceholders(wording.signOff, names);
+  const heading = fillPlaceholders(wording.heading, names); // "See you soon, Biscuit!"
+  // The labels on the left of the details box ("When" could become "What day")
+  const { labelWhen, labelServices, labelGroomer } = wording;
 
   // Escape every user-typed value once, up front
-  const client = escapeHtml(info.clientName);
   const dog = escapeHtml(info.dogName);
   const groomer = escapeHtml(info.groomerName);
-  const address = escapeHtml(SALON.address);
-  const phone = escapeHtml(SALON.phone);
+
+  // ---- Address and phone are optional: only shown if the groomer set them ----
+  const maps = businessAddress ? mapsLink(businessAddress) : "";
+  const phoneText = businessPhone ? formatPhoneWithCode(businessPhoneCountryCode, businessPhone) : ""; // "+1 403-555-0123"
   // Tappable phone number, styled like the address link
-  const phoneLink = `<a href="${telLink(SALON.phone)}" style="color:${BLUE}; text-decoration:underline;">${phone}</a>`;
+  const phoneLink = businessPhone
+    ? `<a href="${telHref(businessPhoneCountryCode, businessPhone)}" style="color:${BLUE}; text-decoration:underline;">${escapeHtml(phoneText)}</a>`
+    : "";
 
-  const body = `
-    <!-- Blue PawPrint icon after the text (see lib/email-images.ts).
-         vertical-align lines it up with the heading text. -->
-    <h1 style="margin:0 0 12px 0; font-size:20px;">
-      See you soon, ${dog}!
-      <img src="cid:${PAW_CID}" width="24" height="24" alt=""
-           style="border:0; vertical-align:-4px; margin-left:4px;">
-    </h1>
-    <p style="margin:0 0 20px 0;">
-      Hi ${client}, this is a friendly reminder about ${dog}'s upcoming grooming appointment.
-    </p>
-
-    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px 0; font-size:15px;">
-      ${detailRow("When", when)}
-      ${detailRow("Services", escapeHtml(services))}
-      ${detailRow("Groomer", groomer)}
-      ${detailRow(
+  const addressRow = businessAddress
+    ? detailRow(
         "Where",
         // The address itself is a link too, so tapping it opens Maps
-        `<a href="${escapeHtml(maps)}" style="color:${BLUE}; text-decoration:underline;">${address}</a>`
-      )}
-      ${detailRow("Phone", phoneLink)}
-    </table>
+        `<a href="${escapeHtml(maps)}" style="color:${BLUE}; text-decoration:underline;">${escapeHtml(businessAddress)}</a>`
+      )
+    : "";
+  const phoneRow = businessPhone ? detailRow("Phone", phoneLink) : "";
 
-    <!-- "Button": a styled link inside a table cell, the most reliable
-         way to make a button that works in every email app -->
-    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 8px 0;">
+  // "Button": a styled link inside a table cell, the most reliable way to make
+  // a button that works in every email app. No address means no button.
+  const directionsButton = businessAddress
+    ? `
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px 0;">
       <tr>
         <td style="background:${BLUE}; border-radius:8px;">
           <a href="${escapeHtml(maps)}" target="_blank"
@@ -216,26 +237,73 @@ export function clientReminderEmail(info: ReminderInfo) {
           </a>
         </td>
       </tr>
+    </table>`
+    : "";
+
+  const body = `
+    <!-- Blue PawPrint icon after the text (see lib/email-images.ts).
+         vertical-align lines it up with the heading text. -->
+    <!-- The heading is editable on the Settings page (default "See you soon, {dog}!") -->
+    <h1 style="margin:0 0 12px 0; font-size:20px;">
+      ${escapeHtml(heading)}
+      <img src="cid:${PAW_CID}" width="24" height="24" alt=""
+           style="border:0; vertical-align:-4px; margin-left:4px;">
+    </h1>
+    <!-- The groomer's message (Settings page). textToHtml keeps their line breaks. -->
+    <p style="margin:0 0 20px 0;">${textToHtml(message)}</p>
+
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px 0; font-size:15px;">
+      ${detailRow(escapeHtml(labelWhen), when)}
+      ${detailRow(escapeHtml(labelServices), escapeHtml(services))}
+      ${detailRow(escapeHtml(labelGroomer), groomer)}
+      ${addressRow}
+      ${phoneRow}
     </table>
+    ${directionsButton}
+    <!-- The groomer's sign-off (Settings page), e.g. "Sincerely,\nJonathan" -->
+    <p style="margin:0;">${textToHtml(signOff)}</p>
   `;
 
+  // Footer: "do not reply" should always say what to do instead.
+  // Use the phone if there is one, otherwise just "contact the groomer".
+  const contactHtml = businessPhone
+    ? `please call ${groomer} at ${phoneLink}.`
+    : `please contact ${groomer} directly.`;
+  const contactText = businessPhone
+    ? `please call ${info.groomerName} at ${phoneText}.`
+    : `please contact ${info.groomerName} directly.`;
+
   return {
-    subject: `Reminder: ${info.dogName}'s grooming appointment`,
+    subject,
     // Plain-text version: no HTML, so no escaping. Links are written out in full.
-    text:
-      `Hi ${info.clientName},\n\n` +
-      `This is a friendly reminder about ${info.dogName}'s grooming appointment.\n\n` +
-      `When: ${when}\nServices: ${services}\nGroomer: ${info.groomerName}\n` +
-      `Where: ${SALON.address}\nDirections: ${maps}\nPhone: ${SALON.phone}\n\n` +
-      `See you soon!\n\n` +
-      `This is an automated message from a no-reply address. Please do not reply. ` +
-      `To reschedule or cancel, please call ${info.groomerName} at ${SALON.phone}.`,
+    // Lines that don't apply (no address / no phone) are null, and the
+    // .filter() removes them. "" stays, because those are blank spacer lines.
+    text: [
+      message,
+      "",
+      `${labelWhen}: ${when}`,
+      `${labelServices}: ${services}`,
+      `${labelGroomer}: ${info.groomerName}`,
+      businessAddress ? `Where: ${businessAddress}` : null,
+      businessAddress ? `Directions: ${maps}` : null,
+      businessPhone ? `Phone: ${phoneText}` : null,
+      "",
+      signOff,
+      "",
+      `This is an automated message from a no-reply address. Please do not reply. To reschedule or cancel, ${contactText}`,
+      info.unsubscribeUrl ? `\nDon't want these reminders? Opt out: ${info.unsubscribeUrl}` : null,
+    ]
+      .filter((line) => line !== null)
+      .join("\n"),
     html: layout({
-      preheader: `${dog}'s grooming appointment is on ${when}.`,
+      preheader: `${escapeHtml(heading)} ${dog}'s grooming appointment is on ${when}.`,
       body,
-      // The footer repeats the number, because "do not reply" should always
-      // say what to do instead
-      footerNote: `To reschedule or cancel, please call ${groomer} at ${phoneLink}.`,
+      // The opt-out link goes on its own line under the contact sentence
+      footerNote:
+        `To reschedule or cancel, ${contactHtml}` +
+        (info.unsubscribeUrl
+          ? `<br><br>Don't want these reminders? <a href="${escapeHtml(info.unsubscribeUrl)}" style="color:${MUTED}; text-decoration:underline;">Opt out of these emails</a>`
+          : ""),
     }),
   };
 }

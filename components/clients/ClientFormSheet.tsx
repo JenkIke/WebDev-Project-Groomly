@@ -25,13 +25,15 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Field, FormError, firstFieldErrors, selectClassName, textareaClassName } from "@/components/clients/FormField";
+import { PhoneInput } from "@/components/PhoneInput";
 import { ApiError } from "@/lib/api-client";
 import { clientInputSchema } from "@/lib/validation";
 import { z } from "zod";
 import {
   PREFERRED_CONTACT_LABELS,
   PREFERRED_CONTACT_OPTIONS,
-  formatPhone,
+  DEFAULT_COUNTRY_CODE,
+  formatPhoneInput,
   type Client,
   type ClientInput,
   type PreferredContact,
@@ -45,6 +47,7 @@ const EMPTY_FORM: ClientInput = {
   firstName: "",
   lastName: "",
   phone: "",
+  phoneCountryCode: DEFAULT_COUNTRY_CODE, // +1 (Canada/US) unless changed
   email: "",
   address: "",
   preferredContact: "PHONE",
@@ -54,8 +57,9 @@ const EMPTY_FORM: ClientInput = {
 /** Copies the editable fields from a client, or returns a blank form. */
 function toFormValues(client?: Client): ClientInput {
   if (!client) return EMPTY_FORM;
-  const { firstName, lastName, phone, email, address, preferredContact, notes } = client;
-  return { firstName, lastName, phone: formatPhone(phone), email, address, preferredContact, notes };
+  const { firstName, lastName, phone, phoneCountryCode, email, address, preferredContact, notes } = client;
+  // Saved as "4035550100", shown in the box as "403-555-0100"
+  return { firstName, lastName, phone: formatPhoneInput(phone), phoneCountryCode, email, address, preferredContact, notes };
 }
 
 // ---------------------------------------------------------------------------
@@ -183,15 +187,15 @@ function ClientForm({ initialValues, submitLabel, onCancel, onSubmit }: ClientFo
           />
         </Field>
 
-        <Field label="Phone" htmlFor="phone" error={errors.phone} required>
-          <Input
+        {/* Country code box + 10-digit number with the dashes added as you type */}
+        <Field label="Phone" htmlFor="phone" error={errors.phone || errors.phoneCountryCode} required>
+          <PhoneInput
             id="phone"
-            type="tel"
-            placeholder="403-555-0100"
-            value={values.phone}
-            onChange={(e) => setField("phone", e.target.value)}
-            aria-invalid={Boolean(errors.phone)}
-            autoComplete="tel"
+            countryCode={values.phoneCountryCode}
+            phone={values.phone}
+            onCountryCodeChange={(value) => setField("phoneCountryCode", value)}
+            onPhoneChange={(value) => setField("phone", value)}
+            invalid={Boolean(errors.phone || errors.phoneCountryCode)}
           />
         </Field>
 

@@ -29,6 +29,21 @@ function fakeInfo(): ReminderInfo {
     groomerName: "Alex (Groomly Test)",
     startTime: tomorrow2pm,
     services: ["Full Groom", "Nail Trim"],
+    // Fake Settings page values. Empty wording ("") uses the defaults.
+    // The real groomer's settings can be previewed on the /settings page.
+    settings: {
+      businessPhone: "4035550123",
+      businessPhoneCountryCode: "1",
+      businessAddress: "1301 16 Ave NW, Calgary, AB",
+      businessPostalCode: "T2M 0L4",
+      emailSubject: "",
+      emailMessage: "",
+      emailSignOff: "",
+      emailHeading: "",
+      emailLabelWhen: "",
+      emailLabelServices: "",
+      emailLabelGroomer: "",
+    },
   };
 }
 
@@ -59,7 +74,9 @@ export async function GET(request: Request) {
 
   // Read the ?type= and ?send= parts of the URL
   const params = new URL(request.url).searchParams;
-  const info = fakeInfo();
+  // Fake client, so the opt-out link opens the page with "This link isn't valid".
+  // Real reminders link to each client's own signed page.
+  const info = { ...fakeInfo(), unsubscribeUrl: `${new URL(request.url).origin}/unsubscribe?c=sample` };
 
   // ---- SEND MODE: send both emails to the address in TEST_EMAIL ----
   if (params.get("send") === "1") {

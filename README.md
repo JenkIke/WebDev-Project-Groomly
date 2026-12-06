@@ -329,19 +329,57 @@ curl -H "Authorization: Bearer your-CRON_SECRET" http://localhost:3000/api/cron/
 ```
 
 - `reminders` returns something like `{ "checked": 1, "sent": 1, ... }`. Run it again and it says `checked: 0`, because each appointment is only reminded once. To test again, clear `reminderSentAt` on the appointment in Prisma Studio.
-- `groomer-digest` emails every groomer with appointments in the next 24 hours, so it reaches the **real email of that user account**. Only run it against test accounts.
+- `groomer-digest` emails every groomer with appointments in the next 24 hours, so it reaches the **real email of that user account** (or the email set on their Settings page). Only run it against test accounts.
+
+#### The Settings page
+
+Each groomer opens **Settings** at the bottom of the sidebar (`/settings`) to set:
+
+| Setting | Used for |
+| --- | --- |
+| Daily schedule for me (on/off) | Turns the 11:59 PM schedule email on or off. On by default |
+| Reminder emails to my clients (on/off) | Turns client reminder emails on or off for all of this groomer's clients. On by default |
+| Send my schedule to | Where the daily schedule email goes. Empty means the login email |
+| Phone number | Country code (default `+1`) and a 10-digit number, shown to clients with tap-to-call. Empty means hidden |
+| Address, Postal code | Shown to clients with a **Get directions** button. The postal code (format `A1A 1A1`) is required with an address so Google Maps finds the exact spot |
+| Subject, Heading, Message, Sign-off | The wording of the client reminder email. `{client}`, `{dog}` and `{groomer}` fill in automatically. Empty means the default wording |
+| Appointment details labels | The words on the left of the details box: "When", "Services", "Groomer" (e.g. "What day", "Your stylist"). Empty means the default |
+
+All phone boxes in the app (Settings and the client form) have a country code box in front, accept 10 digits at most, and add the dashes while you type.
+
+The page has a live preview of the client email that updates while you type. Settings are saved on the `User` row (migrations `user_settings`, `email_opt_in` and `contact_and_email_wording`), so after pulling run `npx prisma migrate deploy` and `npx prisma generate`, then restart `npm run dev`.
+
+#### Testing the emails yourself
+
+There are two test buttons. Both use a made-up appointment (tomorrow at 2 PM, Full Groom and Nail Trim), save nothing to the database, and put **[Test]** at the start of the subject.
+
+| Who | Where | What it does |
+| --- | --- | --- |
+| Every user | **Settings**, bottom card **Test your email** | Sends the email shown in the preview to **your own inbox only** (your "Send my schedule to" email, or your login email). It uses what's on the page, even before you save. |
+| Developers only | **Reminders** page, the dashed amber **Developer tool** panel | Pick up to 10 of your clients and send each one a test reminder, with their real name, their first dog's name and a working opt-out link. Clients with no email or who opted out can't be picked. |
+
+The developer panel and its route (`/api/dev/test-reminders`) only exist under `npm run dev`. The live site hides the panel and the route returns 404. **Only pick clients whose email is yours** (add a test client with your own email first). Real clients must never get test emails.
+
+Each account can send one test every 30 seconds, so a double click can't use up Gmail's daily limit (about 500 emails).
 
 #### Where the email files live
 
 | Path | What it is |
 | --- | --- |
 | `lib/email.ts` | `sendEmail()`, which connects to Gmail and sends. Server code only, never import it in a `"use client"` file |
-| `lib/email-templates.ts` | The wording and design of every email, plus the salon address and phone number (`SALON`) |
+| `lib/email-templates.ts` | The design of every email. The address, phone and wording come from each groomer's settings |
+| `lib/settings.ts` | The default email wording (`DEFAULT_EMAIL`) and the `{client}`, `{dog}`, `{groomer}` placeholders |
+| `app/settings/page.tsx`, `components/settings/SettingsForm.tsx` | The Settings page and its live preview |
+| `app/api/settings/route.ts` | `GET` and `PUT` the signed-in groomer's settings |
 | `lib/email-images.ts` | The logo and icons, stored as base64 PNGs and attached to each email |
 | `lib/cron-auth.ts` | The `CRON_SECRET` check shared by the cron routes |
 | `app/api/cron/reminders/route.ts` | Client reminders (runs every 15 minutes) |
 | `app/api/cron/groomer-digest/route.ts` | Groomer daily schedule (runs once a day) |
 | `app/api/dev/email-preview/route.ts` | The preview and test links above (development only) |
+| `components/PhoneInput.tsx` | The country code + phone number box used on every form |
+| `app/api/settings/test-email/route.ts` | "Send test email" on the Settings page (to your own inbox only) |
+| `app/api/dev/test-reminders/route.ts`, `components/reminders/TestRemindersPanel.tsx` | Developer test reminders on the Reminders page (development only) |
+| `lib/test-email-limit.ts` | The one-test-every-30-seconds limit |
 
 #### Scheduling (after deploying)
 
