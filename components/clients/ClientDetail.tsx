@@ -23,6 +23,7 @@ import { ClientFormSheet } from "@/components/clients/ClientFormSheet";
 import { Switch } from "@/components/Switch";
 import { DogCard } from "@/components/dogs/DogCard";
 import { DogFormSheet } from "@/components/dogs/DogFormSheet";
+import { VisitHistory } from "@/components/clients/VisitHistory";
 import {
   ApiError,
   createDog,
@@ -300,6 +301,9 @@ export function ClientDetail({ params }: ClientDetailProps) {
           )}
         </section>
       </div>
+
+      {/* ---- Past and upcoming visits with their notes ---- */}
+      <VisitHistory clientId={id} />
 
       {/* ---- Forms ---- */}
       <ClientFormSheet open={isEditOpen} onOpenChange={setIsEditOpen} client={client} onSave={handleSaveClient} />

@@ -4,8 +4,8 @@ import { usePathname } from "next/navigation";
 import { PawPrint } from "lucide-react";
 import { useSidebar } from "@/components/ui/sidebar";
 
-// Pages that draw their own header (e.g. the calendar home page)
-const PAGES_WITH_OWN_HEADER = ["/"];
+// Pages that draw their own header (the full-height calendar pages)
+const PAGES_WITH_OWN_HEADER = ["/", "/appointments"];
 
 /**
  * The bar across the top of every page. When the sidebar is closed, the

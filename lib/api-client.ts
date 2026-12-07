@@ -14,6 +14,7 @@
 import type { Client, ClientInput, ClientSummary, Dog, DogInput, DogWithOwner } from "@/lib/clients";
 import type { Settings } from "@/lib/settings";
 import type { ReminderResponse } from "@/lib/reminders";
+import type { AppointmentStatus, CalendarAppointment, ServiceOption, VisitNote } from "@/lib/booking";
 
 // ---------------------------------------------------------------------------
 // Error type and shared request function
@@ -126,6 +127,78 @@ export async function updateDog(id: string, input: DogInput): Promise<Dog> {
 
 export function deleteDog(id: string): Promise<void> {
   return request(`/api/dogs/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+// ---------------------------------------------------------------------------
+// Appointments and services (the /appointments calendar)
+// ---------------------------------------------------------------------------
+
+/** Appointments overlapping [from, to). */
+export async function listAppointments(from: Date, to: Date, signal?: AbortSignal): Promise<CalendarAppointment[]> {
+  const params = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() });
+  const { appointments } = await request<{ appointments: CalendarAppointment[] }>(`/api/appointments?${params}`, {
+    signal,
+    cache: "no-store",
+  });
+  return appointments;
+}
+
+export async function createAppointment(input: {
+  dogId: string;
+  startTime: string;
+  endTime: string;
+  serviceIds?: string[];
+}): Promise<CalendarAppointment> {
+  const { appointment } = await request<{ appointment: CalendarAppointment }>("/api/appointments", {
+    method: "POST",
+    body: jsonBody(input),
+  });
+  return appointment;
+}
+
+export async function updateAppointment(
+  id: string,
+  patch: { startTime?: string; endTime?: string; status?: AppointmentStatus; serviceIds?: string[] },
+): Promise<CalendarAppointment> {
+  const { appointment } = await request<{ appointment: CalendarAppointment }>(
+    `/api/appointments/${encodeURIComponent(id)}`,
+    { method: "PATCH", body: jsonBody(patch) },
+  );
+  return appointment;
+}
+
+export function deleteAppointment(id: string): Promise<void> {
+  return request(`/api/appointments/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/** Adds a note to an appointment (e.g. "Found lice"). */
+export async function addVisitNote(appointmentId: string, body: string): Promise<VisitNote> {
+  const { note } = await request<{ note: VisitNote }>(`/api/appointments/${encodeURIComponent(appointmentId)}/notes`, {
+    method: "POST",
+    body: jsonBody({ body }),
+  });
+  return note;
+}
+
+export function deleteVisitNote(appointmentId: string, noteId: string): Promise<void> {
+  return request(
+    `/api/appointments/${encodeURIComponent(appointmentId)}/notes/${encodeURIComponent(noteId)}`,
+    { method: "DELETE" },
+  );
+}
+
+/** Every appointment for a client's dogs, newest first, with their notes. */
+export async function getClientVisits(clientId: string, signal?: AbortSignal): Promise<CalendarAppointment[]> {
+  const { appointments } = await request<{ appointments: CalendarAppointment[] }>(
+    `/api/clients/${encodeURIComponent(clientId)}/visits`,
+    { signal, cache: "no-store" },
+  );
+  return appointments;
+}
+
+export async function listServices(signal?: AbortSignal): Promise<ServiceOption[]> {
+  const { services } = await request<{ services: ServiceOption[] }>("/api/services", { signal });
+  return services;
 }
 
 // ---------------------------------------------------------------------------

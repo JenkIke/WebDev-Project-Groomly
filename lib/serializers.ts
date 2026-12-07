@@ -10,8 +10,9 @@
  * normalizes phone numbers to digits. Outputs are the Client and Dog types in
  * lib/clients.ts, or the data objects Prisma expects for create and update.
  */
-import type { Client as ClientRow, Dog as DogRow } from "@/lib/generated/prisma/client";
-import { normalizePhone, type Client, type ClientInput, type Dog, type DogInput } from "@/lib/clients";
+import type { Client as ClientRow, Dog as DogRow, Prisma } from "@/lib/generated/prisma/client";
+import type { CalendarAppointment, VisitNote } from "@/lib/booking";
+import { formatPhoneWithCode, normalizePhone, type Client, type ClientInput, type Dog, type DogInput } from "@/lib/clients";
 
 // ---------------------------------------------------------------------------
 // Database row -> API JSON
@@ -54,6 +55,41 @@ export function toDogJson(row: DogRow): Dog {
     preferredCut: row.preferredCut ?? "",
     photoUrl: row.photoUrl ?? "",
   };
+}
+
+/** What to load with an appointment so the calendar can draw it. */
+export const appointmentInclude = {
+  dog: { select: { name: true, breed: true, client: { select: { id: true, firstName: true, lastName: true, phone: true, phoneCountryCode: true } } } },
+  services: { include: { service: { select: { name: true } } } },
+  notes: { orderBy: { createdAt: "asc" }, include: { author: { select: { name: true } } } },
+} satisfies Prisma.AppointmentInclude;
+
+type AppointmentRow = Prisma.AppointmentGetPayload<{ include: typeof appointmentInclude }>;
+
+export function toAppointmentJson(row: AppointmentRow): CalendarAppointment {
+  return {
+    id: row.id,
+    dogId: row.dogId,
+    dogName: row.dog.name,
+    breed: row.dog.breed,
+    clientId: row.dog.client.id,
+    clientName: `${row.dog.client.firstName} ${row.dog.client.lastName}`,
+    clientPhone: formatPhoneWithCode(row.dog.client.phoneCountryCode, row.dog.client.phone),
+    startTime: row.startTime.toISOString(),
+    endTime: row.endTime.toISOString(),
+    status: row.status,
+    totalPrice: row.totalPrice.toNumber(),
+    services: row.services
+      .map((s) => ({ id: s.serviceId, name: s.service.name, price: s.price.toNumber() }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    notes: row.notes.map(toVisitNoteJson),
+  };
+}
+
+type VisitNoteRow = { id: string; body: string; createdAt: Date; author: { name: string } };
+
+export function toVisitNoteJson(row: VisitNoteRow): VisitNote {
+  return { id: row.id, body: row.body, createdAt: row.createdAt.toISOString(), authorName: row.author.name };
 }
 
 // ---------------------------------------------------------------------------
