@@ -445,9 +445,9 @@ npm run dev
 
 #### How AI was used for the Appointments feature
 
-- Claude assisted with these feature from my requirements: the files listed above, plus smaller changes to `components/MonthCalender.tsx`, `components/clients/ClientDetail.tsx`, `components/AppHeader.tsx`, `lib/api-client.ts`, `lib/serializers.ts` and `lib/validation.ts`.
+- Claude assisted with these features from my requirements: the files listed above, plus smaller changes to `components/MonthCalender.tsx`, `components/clients/ClientDetail.tsx`, `components/AppHeader.tsx`, `lib/api-client.ts`, `lib/serializers.ts` and `lib/validation.ts`.
 - It read the existing code first so the new code follows the team's patterns (the same API helpers, ownership checks and form components).
-- It checked its work with the linter and the TypeScript checker.
+- It checked the work with the linter and the TypeScript checker.
 
 **How I'm learning the code:**
 
