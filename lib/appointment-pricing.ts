@@ -1,5 +1,6 @@
 /*
  * File: lib/appointment-pricing.ts
+ * Author: Evgeny Kutepov
  * Description: Shared by the appointment routes. Looks up the chosen services
  * in the signed-in account's price list and returns the price lines to save
  * with the appointment plus their total, or a 400 response if any service

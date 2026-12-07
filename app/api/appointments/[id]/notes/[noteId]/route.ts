@@ -1,5 +1,6 @@
 /*
  * File: app/api/appointments/[id]/notes/[noteId]/route.ts
+ * Author: Evgeny Kutepov
  * Description: DELETE removes one visit note from an appointment (for a note
  * written by mistake). Only notes on this account's appointments can be
  * deleted. Responses: 204 deleted, 401 signed out, 404 not found.

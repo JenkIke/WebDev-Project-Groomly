@@ -1,5 +1,6 @@
 /*
  * File: lib/booking.ts
+ * Author: Evgeny Kutepov
  * Description: Shared types and constants for the /appointments week calendar
  * (Appointment scheduling service). The types are the JSON shapes that
  * /api/appointments and /api/services send to the browser. Safe to import on

@@ -1,5 +1,6 @@
 /*
  * File: app/api/services/route.ts
+ * Author: Evgeny Kutepov
  * Description: GET returns the signed-in account's active services (name,
  * price, length), sorted by name, for the appointment details form.
  * Responses: 401 signed out.

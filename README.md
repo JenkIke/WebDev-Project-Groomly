@@ -409,6 +409,62 @@ For both jobs: set the time zone to `America/Edmonton`, and under **Advanced > H
 npm run dev
 ```
 
+### 7. The Appointments page
+
+`/appointments` is a week calendar (6 AM to midnight) with a clients sidebar on the right.
+
+| To do this | Do this |
+| --- | --- |
+| Book an appointment | Drag a dog from the sidebar onto the calendar. A client with one dog can be dragged as a whole. It books 1 hour at that 15-minute slot |
+| Move an appointment | Drag it to another time or day |
+| Change its length | Drag its bottom edge |
+| Pick services, change status, write notes, delete | Click the appointment |
+| Book weeks or months ahead | Click the month title in the toolbar and pick a date |
+
+- Picking services and saving stretches the appointment to their total time (e.g. Full groom = 120 minutes).
+- Visit notes (e.g. "found lice behind the ears") are kept in the **Visit history** section on the client's page.
+- The dashboard's month calendar shows the same appointments.
+- No database migration is needed. It uses the existing `Appointment`, `AppointmentService`, `Service` and `VisitNote` tables.
+
+#### Where the appointment files live
+
+| Path | What it is |
+| --- | --- |
+| `app/appointments/page.tsx` | The /appointments page |
+| `components/appointments/AppointmentsBoard.tsx` | The week calendar: drag to book, move and stretch appointments |
+| `components/appointments/week-layout.ts` | Calendar maths: time to pixels, 15-minute snapping, placing overlapping appointments side by side |
+| `components/appointments/ClientPanel.tsx` | The clients sidebar |
+| `components/appointments/AppointmentDetailSheet.tsx` | The panel that opens when you click an appointment |
+| `components/appointments/VisitNotes.tsx` | Adding and deleting visit notes |
+| `components/appointments/WeekPicker.tsx` | The month and date picker |
+| `components/clients/VisitHistory.tsx` | Visit history on the client's page |
+| `app/api/appointments/` | List, book, change and delete appointments, and add or delete notes |
+| `app/api/services/route.ts` | The signed-in groomer's price list |
+| `app/api/clients/[id]/visits/route.ts` | A client's visit history |
+| `lib/booking.ts`, `lib/appointment-pricing.ts` | Shared appointment types and pricing |
+
+#### How AI was used for the Appointments feature
+
+- Claude assisted with these feature from my requirements: the files listed above, plus smaller changes to `components/MonthCalender.tsx`, `components/clients/ClientDetail.tsx`, `components/AppHeader.tsx`, `lib/api-client.ts`, `lib/serializers.ts` and `lib/validation.ts`.
+- It read the existing code first so the new code follows the team's patterns (the same API helpers, ownership checks and form components).
+- It checked its work with the linter and the TypeScript checker.
+
+**How I'm learning the code:**
+
+Claude is teaching me how the code works, one part at a time. Each part comes with an explanation, links to the documentation, small experiments to try in the code, and a question to answer in my own words. The parts are:
+
+1. **Moving and stretching appointments:** pointer events, why the listeners go on `window`, telling a click from a drag, and turning a mouse position into a day and time.
+2. **Placing overlapping appointments side by side:** the interval partitioning approach in `week-layout.ts`.
+3. **Keeping each account's data separate in the API:** filtering every query by `ownerId`.
+4. **How visit notes reach the client's visit history.**
+
+Documentation I'm using to learn these techniques:
+
+- MDN: HTML Drag and Drop API, and Pointer events
+- date-fns and react-day-picker
+- React: `useSyncExternalStore`
+- Prisma Client and Zod
+
 ### Install commands by package
 
 **You don't need these to set up the project**, because `npm install` already installs everything. Use them only if a package is missing or you're rebuilding the setup.

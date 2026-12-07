@@ -1,5 +1,6 @@
 /*
  * File: components/appointments/week-layout.ts
+ * Author: Evgeny Kutepov
  * Description: Pure helpers for the week calendar: converting between
  * minutes-of-day and pixels, snapping to 15-minute slots, building local
  * Date objects for a slot, and laying overlapping appointments side by side.

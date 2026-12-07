@@ -94,7 +94,7 @@ const MonthCalender = () => {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-card">
-      <div className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-gradient-to-r from-sky-50 via-background to-violet-50 px-4 py-2">
+      <div className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-linear-to-r from-sky-50 via-background to-violet-50 px-4 py-2">
         <div className="flex items-center gap-3">
           <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
             <CalendarDays className="size-5" />
@@ -105,8 +105,8 @@ const MonthCalender = () => {
               {loadError
                 ? "Couldn't load appointments"
                 : countThisMonth === 0
-                ? "No appointments this month"
-                : `${countThisMonth} appointment${countThisMonth === 1 ? "" : "s"} this month`}
+                  ? "No appointments this month"
+                  : `${countThisMonth} appointment${countThisMonth === 1 ? "" : "s"} this month`}
             </p>
           </div>
         </div>

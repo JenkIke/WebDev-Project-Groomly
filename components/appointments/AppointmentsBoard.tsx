@@ -1,5 +1,6 @@
 /*
  * File: components/appointments/AppointmentsBoard.tsx
+ * Author: Evgeny Kutepov
  * Description: Main view of the /appointments page: a Google-Calendar-style
  * week grid with the clients sidebar on the right.
  * - Drag a dog (or a client with one dog) from the sidebar onto the grid to
@@ -178,7 +179,7 @@ export function AppointmentsBoard() {
     const controller = new AbortController();
     listServices(controller.signal)
       .then(setServices)
-      .catch(() => {});
+      .catch(() => { });
     return () => controller.abort();
   }, []);
 
@@ -410,7 +411,7 @@ export function AppointmentsBoard() {
       {/* ================= Calendar ================= */}
       <div className="flex min-w-0 flex-1 flex-col bg-card">
         {/* ---- Toolbar ---- */}
-        <div className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-gradient-to-r from-sky-50 via-background to-violet-50 px-4 py-2 pl-14 md:pl-4">
+        <div className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-linear-to-r from-sky-50 via-background to-violet-50 px-4 py-2 pl-14 md:pl-4">
           <div className="flex items-center gap-3">
             <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
               <CalendarClock className="size-5" />
@@ -622,7 +623,7 @@ export function AppointmentsBoard() {
                         className="pointer-events-none absolute inset-x-0 z-30 border-t-2 border-red-600"
                         style={{ top: minuteToPx(nowMin) }}
                       >
-                        <span className="absolute -top-[7px] -left-1.5 size-3 rounded-full bg-red-600" />
+                        <span className="absolute -top-1.75 -left-1.5 size-3 rounded-full bg-red-600" />
                       </div>
                     )}
                   </div>

@@ -1,5 +1,6 @@
 /*
  * File: app/api/clients/[id]/visits/route.ts
+ * Author: Evgeny Kutepov
  * Description: GET returns the visit history for one client: every
  * appointment for any of their dogs (past and upcoming), newest first, with
  * services, status and visit notes. Shown on the client's page so things

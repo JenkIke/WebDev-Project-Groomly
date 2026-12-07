@@ -1,5 +1,6 @@
 /*
  * File: components/clients/VisitHistory.tsx
+ * Author: Evgeny Kutepov
  * Description: The "Visit history" section on a client's page. Loads every
  * appointment for the client's dogs (GET /api/clients/[id]/visits), newest
  * first, and shows the date, dog, services, status and visit notes of each,

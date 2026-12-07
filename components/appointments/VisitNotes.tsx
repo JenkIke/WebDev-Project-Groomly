@@ -1,5 +1,6 @@
 /*
  * File: components/appointments/VisitNotes.tsx
+ * Author: Evgeny Kutepov
  * Description: The notes on one appointment, e.g. "Found lice behind the
  * ears". Lists the notes (who wrote them and when), with a box to add a new
  * one (POST /api/appointments/[id]/notes) and a delete button on each
@@ -91,7 +92,7 @@ export function VisitNotes({ appointmentId, notes, onChange, compact = false }: 
             >
               <StickyNote className="mt-0.5 size-4 shrink-0 text-amber-600" />
               <div className="min-w-0 flex-1">
-                <p className="break-words whitespace-pre-line">{note.body}</p>
+                <p className="wrap-break-word whitespace-pre-line">{note.body}</p>
                 <p className="mt-0.5 text-xs text-amber-800/70">
                   {note.authorName}, {formatNoteTime(note.createdAt)}
                 </p>

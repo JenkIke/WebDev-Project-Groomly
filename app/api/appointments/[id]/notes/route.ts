@@ -1,5 +1,6 @@
 /*
  * File: app/api/appointments/[id]/notes/route.ts
+ * Author: Evgeny Kutepov
  * Description: POST adds a visit note to one appointment, e.g. "Found lice
  * behind the ears, told the owner". The body is { body } (1 to 2000
  * characters). The note is saved with the signed-in user as its author and

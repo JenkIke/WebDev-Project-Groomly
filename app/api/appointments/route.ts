@@ -1,5 +1,6 @@
 /*
  * File: app/api/appointments/route.ts
+ * Author: Evgeny Kutepov
  * Description: REST endpoint for the appointment collection (Appointment
  * scheduling service). GET takes ?from= and ?to= (ISO timestamps, at most
  * 62 days apart) and returns the signed-in account's appointments that

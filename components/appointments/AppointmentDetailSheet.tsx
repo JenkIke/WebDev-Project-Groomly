@@ -1,5 +1,6 @@
 /*
  * File: components/appointments/AppointmentDetailSheet.tsx
+ * Author: Evgeny Kutepov
  * Description: Slide-out panel that opens when an appointment on the
  * calendar is clicked. Shows the dog, owner and time, and lets staff pick
  * the services (the price is the sum of their prices), change the status,

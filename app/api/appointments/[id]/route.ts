@@ -1,5 +1,6 @@
 /*
  * File: app/api/appointments/[id]/route.ts
+ * Author: Evgeny Kutepov
  * Description: REST endpoint for one appointment. PATCH changes any of
  * startTime, endTime, status and serviceIds (dragging or stretching it on the
  * calendar, or the details form); the merged times are re-checked, and new
