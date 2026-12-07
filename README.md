@@ -451,7 +451,7 @@ npm run dev
 
 **How I'm learning the code:**
 
-Claude is teaching me how the code works, one part at a time. Each part comes with an explanation, links to the documentation, small experiments to try in the code, and a question to answer in my own words. The parts are:
+Claude is teaching me these new concepts, one part at a time. Each part comes with an explanation, links to the documentation, small experiments to try, and a question to answer in my own words. The parts are:
 
 1. **Moving and stretching appointments:** pointer events, why the listeners go on `window`, telling a click from a drag, and turning a mouse position into a day and time.
 2. **Placing overlapping appointments side by side:** the interval partitioning approach in `week-layout.ts`.
