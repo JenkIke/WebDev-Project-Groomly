@@ -12,6 +12,7 @@
  */
 import { z } from "zod";
 import { PREFERRED_CONTACT_OPTIONS, isValidCountryCode, isValidPhone } from "@/lib/clients";
+import { APPOINTMENT_STATUSES, MAX_APPOINTMENT_MINUTES, MAX_NOTE_LENGTH, SLOT_MINUTES } from "@/lib/booking";
 
 // ---------------------------------------------------------------------------
 // Reusable field rules
@@ -90,6 +91,54 @@ export const dogCreateSchema = dogInputSchema.extend({
 
 /** PATCH body: any subset of the dog fields (a dog can't be moved to another client). */
 export const dogPatchSchema = dogInputSchema.partial().strict();
+
+// ---------------------------------------------------------------------------
+// Appointment (the /appointments calendar)
+// ---------------------------------------------------------------------------
+
+const timestamp = z.iso.datetime({ offset: true, error: "Use an ISO date and time." });
+
+/** True when the end is after the start and the length is reasonable. */
+function validTimeRange({ startTime, endTime }: { startTime: string; endTime: string }) {
+  const minutes = (new Date(endTime).getTime() - new Date(startTime).getTime()) / 60_000;
+  return minutes >= SLOT_MINUTES && minutes <= MAX_APPOINTMENT_MINUTES;
+}
+const timeRangeMessage = {
+  message: `An appointment must last between ${SLOT_MINUTES} minutes and ${MAX_APPOINTMENT_MINUTES / 60} hours.`,
+  path: ["endTime"],
+};
+
+const serviceIds = z.array(z.uuid("Choose a valid service.")).max(20);
+
+/** POST body: a dog dropped onto the calendar. */
+export const appointmentCreateSchema = z
+  .object({
+    dogId: z.uuid("Choose a valid dog."),
+    startTime: timestamp,
+    endTime: timestamp,
+    serviceIds: serviceIds.default([]),
+  })
+  .refine(validTimeRange, timeRangeMessage);
+
+/** PATCH body: moved, resized, or details changed. Times are checked after merging. */
+export const appointmentPatchSchema = z
+  .object({
+    startTime: timestamp,
+    endTime: timestamp,
+    status: z.enum(APPOINTMENT_STATUSES),
+    serviceIds,
+  })
+  .partial()
+  .strict();
+
+/** POST /api/appointments/[id]/notes body. */
+export const visitNoteSchema = z.object({
+  body: requiredText("Note", MAX_NOTE_LENGTH),
+});
+
+export const appointmentTimesSchema = z
+  .object({ startTime: timestamp, endTime: timestamp })
+  .refine(validTimeRange, timeRangeMessage);
 
 // ---------------------------------------------------------------------------
 // Settings (the /settings page, PUT /api/settings)

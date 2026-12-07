@@ -4,7 +4,6 @@ import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { SignOutButton } from "@/components/SignOutButton";
 import { usePathname, useRouter } from "next/navigation";
-import { SignOutButton } from "@/components/SignOutButton";
 import {
   CalendarDays,
   LayoutDashboard,
