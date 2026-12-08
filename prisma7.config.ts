@@ -8,10 +8,12 @@
  * migrations need. It tells Prisma where the schema (prisma/schema.prisma)
  * and the migrations folder are, and which command seeds the database (tsx
  * prisma/seed.ts). The output is the config object Prisma reads. The app
- * itself connects with DATABASE_URL instead (lib/db.ts).
+ * itself connects with DATABASE_URL instead (lib/db.ts). npm install runs
+ * "prisma generate" (the postinstall script), which doesn't need a database,
+ * so a missing DIRECT_URL is allowed there; migrate commands still need it.
  */
 import "dotenv/config";
-import { defineConfig, env } from "prisma/config";
+import { defineConfig } from "prisma/config";
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
@@ -19,5 +21,8 @@ export default defineConfig({
     path: "prisma/migrations",
     seed: "tsx prisma/seed.ts",
   },
-  datasource: { url: env("DIRECT_URL") },
+  // process.env instead of Prisma's env() helper: env() throws when the
+  // variable is missing, which would break "prisma generate" during the Vercel
+  // build. Generate never connects, so an empty URL is fine there.
+  datasource: { url: process.env.DIRECT_URL ?? "" },
 });
