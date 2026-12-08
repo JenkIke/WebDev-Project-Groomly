@@ -37,6 +37,7 @@ import { sendEmail } from "@/lib/email";
 import { clientReminderEmail } from "@/lib/email-templates";
 import { sampleAppointment, settingsFromRow, TEST_SUBJECT_PREFIX } from "@/lib/settings";
 import { unsubscribeUrls } from "@/lib/unsubscribe";
+import { cancelUrl } from "@/lib/cancel";
 import { testEmailWaitSeconds } from "@/lib/test-email-limit";
 import { jsonError, parseBody, requireAccount, serverError } from "@/lib/api-helpers";
 
@@ -80,6 +81,26 @@ export async function POST(request: Request) {
         dogs: { select: { name: true }, orderBy: { name: "asc" }, take: 1 },
       },
     });
+
+    // Each client's NEXT upcoming booked appointment, if they have one. The
+    // test then uses its real date, services and a WORKING cancel link, so
+    // you can test cancelling. Clients with no booking get the made-up
+    // appointment and no cancel link (there's nothing real to cancel).
+    const upcoming = await prisma.appointment.findMany({
+      where: {
+        ownerId: auth.ownerId,
+        status: "BOOKED",
+        startTime: { gt: new Date() },
+        dog: { clientId: { in: clients.map((c) => c.id) } },
+      },
+      orderBy: { startTime: "asc" },
+      select: {
+        id: true,
+        startTime: true,
+        dog: { select: { name: true, clientId: true } },
+        services: { select: { service: { select: { name: true } } } },
+      },
+    });
     if (clients.length === 0) return jsonError(404, "None of those clients were found.");
 
     const wait = testEmailWaitSeconds(auth.userId);
@@ -104,13 +125,21 @@ export async function POST(request: Request) {
       }
 
       const optOut = unsubscribeUrls(origin, client.id);
+      // The list is sorted by time, so find() gives this client's soonest one
+      const real = upcoming.find((appt) => appt.dog.clientId === client.id);
       const email = clientReminderEmail({
-        ...sampleAppointment(), // fake time and services
+        ...sampleAppointment(), // fake time and services...
+        // ...replaced by the real booking when there is one
+        ...(real && {
+          startTime: real.startTime,
+          services: real.services.map((s) => s.service.name),
+        }),
         clientName: name, // real client
-        dogName: client.dogs[0]?.name ?? sampleAppointment().dogName,
+        dogName: real?.dog.name ?? client.dogs[0]?.name ?? sampleAppointment().dogName,
         groomerName: owner.name,
         settings,
         unsubscribeUrl: optOut.page,
+        cancelUrl: real ? cancelUrl(origin, real.id) : undefined,
       });
 
       try {

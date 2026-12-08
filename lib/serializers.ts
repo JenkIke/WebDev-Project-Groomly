@@ -78,6 +78,7 @@ export function toAppointmentJson(row: AppointmentRow): CalendarAppointment {
     startTime: row.startTime.toISOString(),
     endTime: row.endTime.toISOString(),
     status: row.status,
+    cancelledByClient: row.cancelledByClient,
     totalPrice: row.totalPrice.toNumber(),
     services: row.services
       .map((s) => ({ id: s.serviceId, name: s.service.name, price: s.price.toNumber() }))

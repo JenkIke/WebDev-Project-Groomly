@@ -34,7 +34,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Clock, PawPrint, Phone, Sticky
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { listAppointments } from "@/lib/api-client";
-import { APPOINTMENT_STATUS_LABELS, type CalendarAppointment } from "@/lib/booking";
+import { appointmentStatusLabel, type CalendarAppointment } from "@/lib/booking";
 
 /** An appointment from the API, with its times as Dates and a one-line service label. */
 type MonthAppointment = CalendarAppointment & { startDate: Date; endDate: Date; service: string };
@@ -262,7 +262,7 @@ const MonthCalender = () => {
                     {a.clientName}, {a.clientPhone}
                   </p>
                   {a.status !== "BOOKED" && (
-                    <p className="mt-1 font-medium">{APPOINTMENT_STATUS_LABELS[a.status]}</p>
+                    <p className="mt-1 font-medium">{appointmentStatusLabel(a)}</p>
                   )}
                   {a.notes.map((note) => (
                     <p key={note.id} className="mt-1 flex gap-1.5 rounded bg-amber-50/80 px-1.5 py-1 text-amber-950">

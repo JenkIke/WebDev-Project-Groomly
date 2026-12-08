@@ -7,40 +7,21 @@
  * itself has to prove it's real. Each link carries the client's id plus a
  * signature (an HMAC) made from that id and AUTH_SECRET. Only our server
  * knows AUTH_SECRET, so nobody can make a valid link for a different client
- * by changing the id in the URL. Inputs are a client id (and a token to
- * check); outputs are the token, a yes/no check, the two URLs an email
- * needs, and optOutClient(), which marks a client as opted out.
+ * by changing the id in the URL (the signing is in lib/signed-link.ts).
+ * Inputs are a client id (and a token to check); outputs are the token, the
+ * checked id, the two URLs an email needs, and optOutClient(), which marks a
+ * client as opted out.
  * Server-only: it uses Node's crypto module, AUTH_SECRET and the database.
  */
-import { createHmac, timingSafeEqual } from "node:crypto";
-import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { signId, verifiedId } from "@/lib/signed-link";
 
-/** The secret the signatures are made with. AUTH_SECRET is already set everywhere the app runs. */
-function secret(): string {
-  const value = process.env.AUTH_SECRET;
-  if (!value) throw new Error("AUTH_SECRET is missing from .env");
-  return value;
-}
+// The signing itself lives in lib/signed-link.ts (shared with the cancel
+// link). Tokens are the same as before, so old emails' links still work.
 
-/**
- * The signature for one client: the same id always gives the same token,
- * but without AUTH_SECRET it's impossible to work out.
- * "unsubscribe:" is mixed in so this token can't be reused for anything else.
- * base64url makes it safe to put in a URL (no + / = characters).
- */
+/** The signature for one client's opt-out link. */
 export function unsubscribeToken(clientId: string): string {
-  return createHmac("sha256", secret()).update(`unsubscribe:${clientId}`).digest("base64url");
-}
-
-/** True if the token in a link really belongs to this client id. */
-export function isValidUnsubscribeToken(clientId: string, token: string): boolean {
-  const expected = Buffer.from(unsubscribeToken(clientId));
-  const given = Buffer.from(token);
-  // timingSafeEqual compares in constant time, so an attacker can't guess
-  // the token one character at a time by measuring how long the check takes.
-  // It requires equal lengths, so check that first.
-  return expected.length === given.length && timingSafeEqual(expected, given);
+  return signId("unsubscribe", clientId);
 }
 
 /**
@@ -68,9 +49,7 @@ export function unsubscribeUrls(origin: string, clientId: string) {
  * cut short, or never came from us. Works with URLSearchParams or FormData.
  */
 export function verifiedClientId(c: unknown, t: unknown): string | null {
-  if (typeof c !== "string" || typeof t !== "string") return null;
-  if (!z.uuid().safeParse(c).success) return null; // database ids are UUIDs
-  return isValidUnsubscribeToken(c, t) ? c : null;
+  return verifiedId("unsubscribe", c, t);
 }
 
 /**

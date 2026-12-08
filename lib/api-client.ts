@@ -284,11 +284,11 @@ export function updateSettings(input: Settings): Promise<SettingsResponse> {
 }
 
 /**
- * "Send a test email" on the Settings page: emails the groomer (only them) a
- * reminder built from the form values, saved or not. Returns where it went.
+ * "Send test email" on the Settings page: emails the salon (only them) a
+ * sample of their daily schedule email. Returns where it went.
  */
-export function sendSettingsTestEmail(input: Settings): Promise<{ sentTo: string }> {
-  return request("/api/settings/test-email", { method: "POST", body: jsonBody(input) });
+export function sendSettingsTestEmail(): Promise<{ sentTo: string }> {
+  return request("/api/settings/test-email", { method: "POST" });
 }
 
 // ---------------------------------------------------------------------------

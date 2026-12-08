@@ -369,12 +369,27 @@ There are two test buttons. Both use a made-up appointment (tomorrow at 2 PM, Fu
 
 | Who | Where | What it does |
 | --- | --- | --- |
-| Every user | **Settings**, bottom card **Test your email** | Sends the email shown in the preview to **your own inbox only** (your "Send my schedule to" email, or your login email). It uses what's on the page, even before you save. |
+| Salon owner | **Settings**, bottom card **Test your schedule email** | Sends the salon's own **daily schedule email** (the one sent every night at 11:59 PM) with sample appointments, to **your own inbox only** (your "Send my schedule to" email, or your login email). The client reminder is shown in the live preview on the same page. |
 | Developers only | **Reminders** page, the dashed amber **Developer tool** panel | Pick up to 10 of your clients and send each one a test reminder, with their real name, their first dog's name and a working opt-out link. Clients with no email or who opted out can't be picked. |
 
 The developer panel and its route (`/api/dev/test-reminders`) only exist under `npm run dev`. The live site hides the panel and the route returns 404. **Only pick clients whose email is yours** (add a test client with your own email first). Real clients must never get test emails.
 
 Each account can send one test every 30 seconds, so a double click can't use up Gmail's daily limit (about 500 emails).
+
+#### The cancel link
+
+Every client reminder email has a **Can't make it? Cancel this appointment** link. It opens the public `/cancel` page (no login needed), which shows the appointment and a **Yes, cancel this appointment** button. Pressing it sets the appointment to `CANCELLED` (with `cancelledByClient = true`, so staff see **Cancelled by client** on the calendar, the client's visit history and the appointment details) and emails the salon owner (their "Send my schedule to" email, or their login email) so they know the time is free.
+
+- The link is signed with `AUTH_SECRET` (`lib/signed-link.ts`), so changing the id in it makes it invalid, and an opt-out link can't be reused to cancel.
+- Opening the link never cancels by itself (email scanners open links automatically). Only the button does.
+- Only an upcoming **BOOKED** appointment can be cancelled. Past, completed, no-show or already-cancelled appointments show a "call the salon" message instead.
+- `/cancel` is public in `lib/auth/auth.config.ts` and listed in `PUBLIC_PAGES` in `components/AppFrame.tsx`, so it never shows the sidebar.
+
+**Testing the cancel link:**
+1. Add a client with **your own email**, add a dog, and book an appointment for them a few days ahead.
+2. On **Reminders**, use the Developer tool panel to send that client a test reminder. When the client has an upcoming booking, the test uses the real booking and a **working** cancel link. Clients without one get the made-up appointment and no cancel link.
+3. Open the email, click **Cancel this appointment**, then press the button. The page says "Appointment cancelled", the calendar shows it as Cancelled, and the salon email arrives.
+4. Opening the link again shows "Appointment cancelled" (it can't cancel twice).
 
 #### Where the email files live
 
@@ -394,6 +409,8 @@ Each account can send one test every 30 seconds, so a double click can't use up 
 | `app/api/settings/test-email/route.ts` | "Send test email" on the Settings page (to your own inbox only) |
 | `app/api/dev/test-reminders/route.ts`, `components/reminders/TestRemindersPanel.tsx` | Developer test reminders on the Reminders page (development only) |
 | `lib/test-email-limit.ts` | The one-test-every-30-seconds limit |
+| `lib/signed-link.ts` | Signs and checks the opt-out and cancel links |
+| `lib/cancel.ts`, `app/cancel/page.tsx`, `app/cancel/actions.ts` | The cancel link, the public `/cancel` page and its button, and the "client cancelled" email to the salon |
 
 #### Scheduling (after deploying)
 

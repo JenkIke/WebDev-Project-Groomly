@@ -83,6 +83,9 @@ export type ReminderInfo = {
   // The client's personal "Opt out of these emails" link (lib/unsubscribe.ts).
   // Optional so previews can leave it out; real reminders always pass it.
   unsubscribeUrl?: string;
+  // This appointment's "Cancel this appointment" link (lib/cancel.ts).
+  // Optional: previews and the fake test appointment have no real one.
+  cancelUrl?: string;
 };
 
 // Turns text the groomer typed into safe HTML: escape it first (so "<" can't
@@ -264,12 +267,23 @@ export function clientReminderEmail(info: ReminderInfo) {
       ${phoneRow}
     </table>
     ${directionsButton}
+    ${
+      // "Can't make it?" line with the cancel link. A plain link, not a big
+      // button, so nobody taps it by accident (and the page asks to confirm).
+      info.cancelUrl
+        ? `<p style="margin:0 0 20px 0; font-size:14px; color:${MUTED};">
+      Can't make it? <a href="${escapeHtml(info.cancelUrl)}" style="color:#b91c1c; text-decoration:underline;">Cancel this appointment</a>
+    </p>`
+        : ""
+    }
     <!-- The groomer's sign-off (Settings page), e.g. "Sincerely,\nJonathan" -->
     <p style="margin:0;">${textToHtml(signOff)}</p>
   `;
 
   // Footer: "do not reply" should always say what to do instead.
   // Use the phone if there is one, otherwise just "contact the groomer".
+  // With a cancel link in the email, the footer only needs to cover rescheduling.
+  const footerAction = info.cancelUrl ? "To reschedule" : "To reschedule or cancel";
   const contactHtml = businessPhone
     ? `please call ${groomer} at ${phoneLink}.`
     : `please contact ${groomer} directly.`;
@@ -291,10 +305,11 @@ export function clientReminderEmail(info: ReminderInfo) {
       businessAddress ? `Where: ${businessAddress}` : null,
       businessAddress ? `Directions: ${maps}` : null,
       businessPhone ? `Phone: ${phoneText}` : null,
+      info.cancelUrl ? `\nCan't make it? Cancel this appointment: ${info.cancelUrl}` : null,
       "",
       signOff,
       "",
-      `This is an automated message from a no-reply address. Please do not reply. To reschedule or cancel, ${contactText}`,
+      `This is an automated message from a no-reply address. Please do not reply. ${footerAction}, ${contactText}`,
       info.unsubscribeUrl ? `\nDon't want these reminders? Opt out: ${info.unsubscribeUrl}` : null,
     ]
       .filter((line) => line !== null)
@@ -304,7 +319,7 @@ export function clientReminderEmail(info: ReminderInfo) {
       body,
       // The opt-out link goes on its own line under the contact sentence
       footerNote:
-        `To reschedule or cancel, ${contactHtml}` +
+        `${footerAction}, ${contactHtml}` +
         (info.unsubscribeUrl
           ? `<br><br>Don't want these reminders? <a href="${escapeHtml(info.unsubscribeUrl)}" style="color:${MUTED}; text-decoration:underline;">Opt out of these emails</a>`
           : ""),
@@ -352,36 +367,67 @@ export function groomerDigestEmail(groomerName: string, items: ScheduleItem[], d
   // "1 appointment" vs "3 appointments"
   const countText = `${count} appointment${count === 1 ? "" : "s"}`;
 
-  // Build one <tr> per appointment, then join them into one HTML string.
-  // Every other row gets a light grey background ("zebra stripes") for readability.
+  // Times are shown WITHOUT the weekday ("9:00 a.m."), since the date is in
+  // the heading. An appointment on a different day (the 24-hour window can
+  // cross midnight) keeps its weekday ("Wed 8:00 a.m.") so it isn't confusing.
+  const dayKey = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: "America/Edmonton" });
+  const timeOf = (date: Date) =>
+    dayKey(date) === dayKey(day)
+      ? date.toLocaleTimeString("en-CA", { timeZone: "America/Edmonton", hour: "numeric", minute: "2-digit" })
+      : formatShortTime(date);
+
+  // One row per appointment: the time on the left (blue), and on the right
+  // the dog and client in bold with the services underneath. Two columns
+  // instead of four, so it reads well on a phone too.
   const rows = sorted
     .map((item, i) => {
-      const bg = i % 2 === 0 ? "#ffffff" : "#f9fafb";
-      const cell = `padding:10px 8px; border-top:1px solid #e5e7eb; vertical-align:top;`;
+      // A line between appointments, but not above the first one
+      const border = i === 0 ? "" : "border-top:1px solid #e5e7eb;";
       return `
-      <tr style="background:${bg};">
-        <td style="${cell} font-weight:bold; white-space:nowrap;">${formatShortTime(item.startTime)}</td>
-        <td style="${cell}">${escapeHtml(item.dogName)}</td>
-        <td style="${cell}">${escapeHtml(item.clientName)}</td>
-        <td style="${cell} color:${MUTED};">${escapeHtml(item.services.join(", ") || "Grooming")}</td>
+      <tr>
+        <td width="96" style="${border} padding:14px 12px 14px 0; vertical-align:top; white-space:nowrap; font-weight:bold; color:${BLUE};">
+          ${timeOf(item.startTime)}
+        </td>
+        <td style="${border} padding:14px 0; vertical-align:top;">
+          <div style="font-weight:bold;">${escapeHtml(item.dogName)}
+            <span style="font-weight:normal; color:${MUTED};">&middot; ${escapeHtml(item.clientName)}</span>
+          </div>
+          <div style="font-size:13px; color:${MUTED}; margin-top:2px;">
+            ${escapeHtml(item.services.join(", ") || "Grooming")}
+          </div>
+        </td>
       </tr>`;
     })
     .join("");
 
-  const head = `padding:8px; text-align:left; font-size:12px; color:${MUTED}; text-transform:uppercase;`;
+  // "9:00 a.m. to 2:00 p.m." under the heading: when the day starts and the
+  // last appointment begins. Just the one time when there's one appointment.
+  const first = sorted[0];
+  const last = sorted[count - 1];
+  const spanText = !first
+    ? ""
+    : count === 1
+      ? `at ${timeOf(first.startTime)}`
+      : `${timeOf(first.startTime)} to ${timeOf(last.startTime)}`;
+
   const body = `
-    <h1 style="margin:0 0 12px 0; font-size:20px;">${dayText}: ${countText}</h1>
+    <!-- Small blue label, then the date as the big heading -->
+    <div style="font-size:12px; font-weight:bold; letter-spacing:0.5px; text-transform:uppercase; color:${BLUE};">
+      Your schedule
+    </div>
+    <h1 style="margin:4px 0 10px 0; font-size:24px; line-height:1.25;">${dayText}</h1>
+
+    <!-- The count as a blue badge, with the day's first and last times beside it -->
     <p style="margin:0 0 20px 0;">
-      Hi ${escapeHtml(groomerName)}, here's your schedule for ${dayText}:
+      <span style="display:inline-block; background:#dbeafe; color:#1d4ed8; font-weight:bold; font-size:13px; padding:4px 12px; border-radius:999px;">
+        ${countText}
+      </span>
+      ${spanText ? `<span style="font-size:14px; color:${MUTED}; margin-left:8px;">${spanText}</span>` : ""}
     </p>
 
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px; border-collapse:collapse;">
-      <tr>
-        <th style="${head}">Time</th>
-        <th style="${head}">Dog</th>
-        <th style="${head}">Client</th>
-        <th style="${head}">Services</th>
-      </tr>
+    <p style="margin:0 0 8px 0;">Hi ${escapeHtml(groomerName)}, here's who's coming in:</p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px; border-collapse:collapse;">
       ${rows}
     </table>
   `;
@@ -389,24 +435,70 @@ export function groomerDigestEmail(groomerName: string, items: ScheduleItem[], d
   // Plain-text version: one line per appointment
   const textLines = sorted
     .map((item) =>
-      `- ${formatShortTime(item.startTime)}: ${item.dogName} (${item.clientName}), ${item.services.join(", ") || "Grooming"}`
+      // "- 9:00 a.m.  Luna (Priya Patel), Bath & Brush" (no colon: the time already ends with a period)
+      `- ${timeOf(item.startTime)}  ${item.dogName} (${item.clientName}), ${item.services.join(", ") || "Grooming"}`
     )
     .join("\n");
 
   return {
     subject: `Your schedule for ${dayText}: ${countText}`,
     text:
-      `Hi ${groomerName}, here's your schedule for ${dayText}:\n\n` +
+      `Your schedule: ${dayText}\n${countText}${spanText ? `, ${spanText}` : ""}\n\n` +
+      `Hi ${groomerName}, here's who's coming in:\n\n` +
       `${textLines}\n\n` +
       `This is an automated notification from a no-reply address. Please do not reply.`,
     html: layout({
       subtitle: "Management System", // staff see the app's full name
-      // Inbox preview line, e.g. "First up: Biscuit at Sat 9:00 a.m."
+      // Inbox preview line, e.g. "3 appointments. First up: Luna at 9:00 a.m."
       preheader: count
-        ? `First up: ${escapeHtml(sorted[0].dogName)} at ${formatShortTime(sorted[0].startTime)}`
+        ? `${countText}. First up: ${escapeHtml(sorted[0].dogName)} at ${timeOf(sorted[0].startTime)}`
         : "No appointments",
       body,
       footerNote: `You're receiving this because you have appointments booked in Groomly.`,
+    }),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// EMAIL #3: tells the SALON that a client cancelled online
+// Sent by lib/cancel.ts right after a client uses the "Cancel this
+// appointment" link, so the groomer knows the time is free.
+// ---------------------------------------------------------------------------
+export function appointmentCancelledEmail(info: {
+  groomerName: string;
+  clientName: string;
+  dogName: string;
+  startTime: Date;
+}) {
+  const when = formatTime(info.startTime);
+  const client = escapeHtml(info.clientName);
+  const dog = escapeHtml(info.dogName);
+
+  const body = `
+    <h1 style="margin:0 0 12px 0; font-size:20px;">Cancelled by client</h1>
+    <p style="margin:0 0 20px 0;">
+      Hi ${escapeHtml(info.groomerName)}, ${client} cancelled ${dog}'s appointment using the link in
+      their reminder email. That time is now free.
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0; font-size:15px;">
+      ${detailRow("When", when)}
+      ${detailRow("Dog", dog)}
+      ${detailRow("Client", client)}
+    </table>
+  `;
+
+  return {
+    subject: `Client cancelled: ${info.dogName} on ${when}`,
+    text:
+      `Hi ${info.groomerName}, ${info.clientName} cancelled ${info.dogName}'s appointment ` +
+      `using the link in their reminder email. That time is now free.\n\n` +
+      `When: ${when}\nDog: ${info.dogName}\nClient: ${info.clientName}\n\n` +
+      `This is an automated notification from a no-reply address. Please do not reply.`,
+    html: layout({
+      subtitle: "Management System", // staff email, like the daily schedule
+      preheader: `${client} cancelled ${dog}'s appointment on ${when}.`,
+      body,
+      footerNote: "It already shows as Cancelled by client in Groomly.",
     }),
   };
 }

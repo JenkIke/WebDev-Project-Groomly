@@ -24,6 +24,7 @@ import { sendEmail } from "@/lib/email";
 import { clientReminderEmail } from "@/lib/email-templates";
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { unsubscribeUrls } from "@/lib/unsubscribe";
+import { cancelUrl } from "@/lib/cancel";
 import { settingsFromRow } from "@/lib/settings";
 
 // How far ahead each daily run looks (see step 2).
@@ -91,7 +92,8 @@ export async function GET(request: Request) {
     // This client's personal opt-out links. The origin (website address) comes
     // from this request, so links point to the deployed site in production
     // and to localhost when testing.
-    const optOut = unsubscribeUrls(new URL(request.url).origin, client.id);
+    const origin = new URL(request.url).origin;
+    const optOut = unsubscribeUrls(origin, client.id);
 
     try {
       // 5. Email the client
@@ -100,6 +102,8 @@ export async function GET(request: Request) {
         oneClickUnsubscribeUrl: optOut.oneClick,
         ...clientReminderEmail({
           unsubscribeUrl: optOut.page,
+          // "Cancel this appointment" link, signed for THIS appointment only
+          cancelUrl: cancelUrl(origin, appt.id),
           clientName: `${client.firstName} ${client.lastName}`,
           dogName: appt.dog.name,
           groomerName: appt.owner.name,

@@ -46,7 +46,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   try {
     const existing = await prisma.appointment.findFirst({
       where: { id, ownerId: auth.ownerId },
-      select: { startTime: true, endTime: true },
+      select: { startTime: true, endTime: true, status: true },
     });
     if (!existing) return jsonError(404, NOT_FOUND);
 
@@ -67,7 +67,11 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       data: {
         startTime: new Date(times.data.startTime),
         endTime: new Date(times.data.endTime),
+        // A NEW status set by staff clears "Cancelled by client": if staff
+        // re-book it or cancel it themselves, it's no longer the client's
+        // cancellation. Saving with the same status keeps the flag.
         ...(status ? { status } : {}),
+        ...(status && status !== existing.status ? { cancelledByClient: false } : {}),
         ...(services
           ? { totalPrice: services.total, services: { deleteMany: {}, create: services.lines } }
           : {}),

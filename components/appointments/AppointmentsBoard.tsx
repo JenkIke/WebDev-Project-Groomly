@@ -227,6 +227,7 @@ export function AppointmentsBoard() {
       startTime: start.toISOString(),
       endTime: end.toISOString(),
       status: "BOOKED",
+      cancelledByClient: false,
       totalPrice: 0,
       services: [],
       notes: [],
@@ -563,7 +564,7 @@ export function AppointmentsBoard() {
                           key={appointment.id}
                           role="button"
                           tabIndex={0}
-                          aria-label={`${appointment.dogName}, ${appointment.clientName}, ${format(start, "EEEE h:mm a")} to ${format(end, "h:mm a")}`}
+                          aria-label={`${appointment.dogName}, ${appointment.clientName}, ${format(start, "EEEE h:mm a")} to ${format(end, "h:mm a")}${appointment.status === "CANCELLED" && appointment.cancelledByClient ? ", cancelled by client" : ""}`}
                           onPointerDown={(e) => startPointerDrag(e, appointment, "move")}
                           onKeyDown={(e) => {
                             if (e.key === "Enter" || e.key === " ") {
@@ -596,6 +597,18 @@ export function AppointmentsBoard() {
                                   <StickyNote className="size-3 shrink-0" aria-label="Has notes" />
                                 )}
                               </p>
+                              {/* Right under the dog's name so it shows even on a short block.
+                                  Cancelled blocks are crossed out; inline-block keeps this
+                                  line readable (a parent's line-through doesn't reach it). */}
+                              {appointment.status === "CANCELLED" && appointment.cancelledByClient && (
+                                // Shorter than "Cancelled by client" to fit the narrow column;
+                                // max-w-full + truncate add "..." if it still doesn't fit.
+                                <p className="truncate">
+                                  <span className="inline-block max-w-full truncate align-top font-medium">
+                                    Client cancelled
+                                  </span>
+                                </p>
+                              )}
                               <p className="truncate opacity-80">{timeText}</p>
                               <p className="truncate opacity-80">{appointment.clientName}</p>
                               {appointment.services.length > 0 && (

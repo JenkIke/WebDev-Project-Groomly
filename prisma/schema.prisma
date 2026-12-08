@@ -143,6 +143,10 @@ model Appointment {
   status         AppointmentStatus @default(BOOKED)
   totalPrice     Decimal           @db.Decimal(10, 2)
   reminderSentAt DateTime?
+  // true when the CLIENT cancelled with the link in their reminder email
+  // (lib/cancel.ts), so staff see "Cancelled by client". false for every
+  // other status, including when staff cancel it themselves.
+  cancelledByClient Boolean        @default(false)
   createdAt      DateTime          @default(now())
 
   owner    User                 @relation(fields: [ownerId], references: [id])

@@ -2,39 +2,35 @@
  * File: app/api/settings/test-email/route.ts
  * Author: Harderick Dhillon (STAX OVERFLOWERS)
  * Date: 2026-12-05
- * Description: The "Send a test email" button at the bottom of the Settings
- * page. It sends the groomer a client reminder email built from what's on
- * the form right now (even before saving) with a made-up appointment
- * (Jordan Smith and Biscuit, tomorrow at 2 PM), so they can see how it
- * really looks and that it lands in their inbox, not spam.
+ * Description: The "Send test email" button at the bottom of the Settings
+ * page. It sends the salon the email THEY get from Groomly: the daily
+ * schedule (every night at 11:59 PM, listing the next day's appointments),
+ * filled with made-up appointments (Luna, Max and Biscuit tomorrow), so they
+ * can see how it looks and that it lands in their inbox, not spam. The
+ * client reminder email is shown in the live preview on the same page.
  *
- * The input is the Settings form values, checked with settingsInputSchema.
- * The email ONLY goes to the groomer's own address: the saved "Send my
- * schedule to" email, or their login email. The address is read from the
- * database, never from the request, so this can't be used to email anyone
- * else. Salon owner (ADMIN) only, like the Settings page. Responses: 200
- * { sentTo }, 400 invalid form, 401 signed out, 403 not the owner, 429
- * clicked again too soon, 500 Gmail failed.
+ * There's no input. The email ONLY goes to the salon's own address: the
+ * saved "Send my schedule to" email, or their login email. The address is
+ * read from the database, never from the request, so this can't be used to
+ * email anyone else. It sends even if the daily schedule switch is off, so
+ * they can try it before turning it on. Salon owner (ADMIN) only, like the
+ * Settings page. Responses: 200 { sentTo }, 401 signed out, 403 not the
+ * owner, 429 clicked again too soon, 500 Gmail failed.
  *
- * How to test: open /settings, change some wording, click "Send test email",
- * then check the inbox shown in the green message (and the spam folder).
+ * How to test: open /settings, click "Send test email", then check the inbox
+ * shown in the green message (and the spam folder).
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
-import { clientReminderEmail } from "@/lib/email-templates";
-import { settingsInputSchema } from "@/lib/validation";
-import { sampleAppointment, TEST_SUBJECT_PREFIX } from "@/lib/settings";
+import { groomerDigestEmail } from "@/lib/email-templates";
+import { sampleSchedule, TEST_SUBJECT_PREFIX } from "@/lib/settings";
 import { testEmailWaitSeconds } from "@/lib/test-email-limit";
-import { jsonError, parseBody, requireAdmin, serverError } from "@/lib/api-helpers";
+import { jsonError, requireAdmin, serverError } from "@/lib/api-helpers";
 
-export async function POST(request: Request) {
+export async function POST() {
   const auth = await requireAdmin();
   if ("response" in auth) return auth.response;
-
-  // The form values, checked with the same rules as saving
-  const parsed = await parseBody(request, settingsInputSchema);
-  if ("response" in parsed) return parsed.response;
 
   try {
     // Who to send it to comes from the DATABASE, never from the request
@@ -48,12 +44,10 @@ export async function POST(request: Request) {
     const wait = testEmailWaitSeconds(auth.userId);
     if (wait > 0) return jsonError(429, `Please wait ${wait} seconds before sending another test email.`);
 
-    const email = clientReminderEmail({
-      ...sampleAppointment(), // made-up client, dog, time and services
-      groomerName: user.name,
-      settings: parsed.data, // the unsaved form values
-      // No opt-out link: this goes to the groomer, not a client
-    });
+    // The same email the nightly job sends (app/api/cron/groomer-digest),
+    // with made-up appointments for tomorrow instead of real ones
+    const schedule = sampleSchedule();
+    const email = groomerDigestEmail(user.name, schedule, schedule[0].startTime);
     await sendEmail({ to, ...email, subject: TEST_SUBJECT_PREFIX + email.subject });
 
     return NextResponse.json({ sentTo: to });
