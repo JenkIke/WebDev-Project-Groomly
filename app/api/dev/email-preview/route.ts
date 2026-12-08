@@ -1,3 +1,7 @@
+// File: app/api/dev/email-preview/route.ts
+// Author: Harderick Dhillon (STAX OVERFLOWERS)
+// Date: 2026-12-05
+//
 // DEV-ONLY: preview and test-send the reminder emails using FAKE data.
 // Nothing here touches the database.
 //

@@ -1,3 +1,15 @@
+/*
+ * File: lib/reminders.ts
+ * Author: Jedidiah Belayneh (STAX OVERFLOWERS)
+ * Date: 2026-12-05
+ * Description: Shared types and helpers for the reminder status dashboard (/reminders and
+ * /api/reminders). Inputs are an appointment's start time, the client's
+ * email and when its reminder was sent. getReminderStatus() decides the
+ * status: "No email", "Recorded" (already sent), "Overdue", "Pending"
+ * (within 24 hours) or "Scheduled". formatReminderDate() and isSameDay()
+ * format and compare dates in Calgary time (America/Edmonton). Outputs are
+ * the status labels and formatted dates the dashboard shows.
+ */
 export type ReminderStatus =
     | "Recorded"
     | "Scheduled"

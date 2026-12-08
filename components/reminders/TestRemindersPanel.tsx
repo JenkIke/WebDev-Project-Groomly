@@ -1,6 +1,6 @@
 /*
  * File: components/reminders/TestRemindersPanel.tsx
- * Author: dep (STAX OVERFLOWERS)
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
  * Date: 2026-12-05
  * Description: DEVELOPER TOOL, for testing the client reminder email. Shown
  * on the Reminders page only while running `npm run dev` (never on the live

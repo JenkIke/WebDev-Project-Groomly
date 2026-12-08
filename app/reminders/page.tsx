@@ -1,3 +1,16 @@
+/*
+ * File: app/reminders/page.tsx
+ * Author: Jedidiah Belayneh (STAX OVERFLOWERS)
+ * Edited by: Harderick Dhillon
+ * Date: 2026-12-05
+ * Description: Route for /reminders, where staff check the status of the automatic client
+ * reminder emails. It takes no input of its own. It renders the
+ * ReminderDashboard component, which loads every upcoming appointment's
+ * reminder status from /api/reminders. While running locally (npm run dev)
+ * it also shows the TestRemindersPanel developer tool for sending test
+ * emails; on the live site NODE_ENV is "production", so that panel is hidden
+ * and its API returns 404. The output is the reminders page.
+ */
 import { TestRemindersPanel } from "@/components/reminders/TestRemindersPanel";
 
 // DEVELOPER TOOL switch: true only while running `npm run dev`.

@@ -1,6 +1,6 @@
 /*
  * File: app/api/dev/test-reminders/route.ts
- * Author: dep (STAX OVERFLOWERS)
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
  * Date: 2026-12-05
  * Description: DEVELOPER TOOL, for testing only. Used by the "Test reminder
  * emails" panel on the Reminders page. It sends a client reminder email to
@@ -38,7 +38,7 @@ import { clientReminderEmail } from "@/lib/email-templates";
 import { sampleAppointment, settingsFromRow, TEST_SUBJECT_PREFIX } from "@/lib/settings";
 import { unsubscribeUrls } from "@/lib/unsubscribe";
 import { testEmailWaitSeconds } from "@/lib/test-email-limit";
-import { jsonError, parseBody, requireUserId, serverError } from "@/lib/api-helpers";
+import { jsonError, parseBody, requireAccount, serverError } from "@/lib/api-helpers";
 
 const MAX_CLIENTS = 10;
 
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
     return new Response("Not found", { status: 404 });
   }
 
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const parsed = await parseBody(request, bodySchema);
@@ -65,12 +65,12 @@ export async function POST(request: Request) {
 
   try {
     // The groomer (for their name and Settings page values)
-    const owner = await prisma.user.findUnique({ where: { id: auth.userId } });
+    const owner = await prisma.user.findUnique({ where: { id: auth.ownerId } });
     if (!owner) return jsonError(401, "You need to sign in.");
 
     // Only this account's clients. Their first dog gives the email a real dog name.
     const clients = await prisma.client.findMany({
-      where: { id: { in: parsed.data.clientIds }, ownerId: auth.userId },
+      where: { id: { in: parsed.data.clientIds }, ownerId: auth.ownerId },
       select: {
         id: true,
         firstName: true,

@@ -1,6 +1,6 @@
 /*
  * File: lib/settings.ts
- * Author: dep (STAX OVERFLOWERS)
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
  * Date: 2026-12-05
  * Description: Shared types and defaults for the Settings page, used by the
  * browser (the settings form and its live preview) and the server (the

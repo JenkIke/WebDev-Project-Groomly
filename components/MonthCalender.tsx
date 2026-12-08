@@ -1,3 +1,17 @@
+/*
+ * File: components/MonthCalender.tsx
+ * Author: Evgeny Kutepov
+ * Date: 2026-11-26
+ * Description: The month calendar shown on the dashboard (/). Inputs are the month on
+ * screen, which the arrow buttons and Today button change, and the day the
+ * user clicks. For the visible weeks it asks GET /api/appointments (through
+ * lib/api-client.ts) for the salon's appointments, cancelling the request if
+ * the month changes first. Each day shows up to three coloured appointment
+ * chips plus a "+ more" count, and clicking a day opens a panel listing that
+ * day's appointments with time, dog, owner, phone, status and notes. The
+ * output is the calendar grid and day panel, with a message if the
+ * appointments could not be loaded.
+ */
 "use client";
 
 import { useEffect, useState } from "react";

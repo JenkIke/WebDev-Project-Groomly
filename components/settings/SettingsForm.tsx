@@ -1,6 +1,6 @@
 /*
  * File: components/settings/SettingsForm.tsx
- * Author: dep (STAX OVERFLOWERS)
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
  * Date: 2026-12-05
  * Description: Main view of the /settings page. It loads the signed-in
  * groomer's settings from GET /api/settings, then shows a form with three
@@ -301,7 +301,7 @@ export function SettingsForm() {
               <CardContent className="flex flex-col gap-3">
                 <SwitchRow
                   title="Daily schedule for me"
-                  description="Every night at 11:59 PM: all your appointments for the next day."
+                  description="Every night around 11 PM: all your appointments for the next day."
                   {...bindSwitch("scheduleEmailsEnabled")}
                 />
                 {/* Only matters when the schedule is on, so it's disabled when off */}

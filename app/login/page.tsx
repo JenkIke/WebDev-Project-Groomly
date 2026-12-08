@@ -1,3 +1,17 @@
+/*
+ * File: app/login/page.tsx
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
+ * Edited by: Isaac Jenkins
+ * Date: 2026-11-27
+ * Description: Route for /login, the public log-in page for salon owners and employees.
+ * Its input is the email and password the user types. The form sends them to
+ * the authenticate server action with React's useActionState hook, disables
+ * the button while it waits, and shows the returned error message under the
+ * fields. Employees use the email and password their owner set on
+ * /admin/staff. The output is a signed-in session and a redirect to the
+ * dashboard, or an error message; the page also links to /signup for new
+ * salon owners.
+ */
 "use client";
 
 import Link from "next/link";
@@ -54,9 +68,9 @@ export default function LoginPage() {
         </Button>
 
         <p className="text-center text-sm">
-          New here?{" "}
+          Opening a new salon?{" "}
           <Link href="/signup" className="underline">
-            Create an account
+            Create an owner account
           </Link>
         </p>
       </form>

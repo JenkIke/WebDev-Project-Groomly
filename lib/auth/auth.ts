@@ -1,3 +1,18 @@
+/*
+ * File: lib/auth/auth.ts
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
+ * Edited by: Isaac Jenkins
+ * Date: 2026-11-27 (roles added 2026-12-07)
+ * Description: Full NextAuth setup for email and password log-in (the
+ * Credentials provider). The input is the email and password typed on /login.
+ * authorize() checks their format with Zod, looks the user up in the database,
+ * rejects accounts that are turned off, and compares the password with the
+ * stored bcrypt hash. Every failure returns the same null, so the form never
+ * reveals whether an email exists. On success the output is the user's id,
+ * name, email, role (ADMIN owner or STAFF employee) and ownerId (the salon
+ * whose data they work on), which auth.config.ts copies into the session
+ * cookie. It also exports auth(), signIn() and signOut() for the rest of the app.
+ */
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
@@ -36,7 +51,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         );
         if (!passwordOk) return null;
 
-        return { id: user.id, name: user.name, email: user.email, role: user.role };
+        return {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          // Owners work on their own data; employees on their owner's.
+          ownerId: user.salonOwnerId ?? user.id,
+        };
       },
     }),
   ],

@@ -3,8 +3,8 @@
  * Author: Isaac Jenkins (STAX OVERFLOWERS)
  * Date: 2026-12-05
  * Description: Typed functions the browser uses to call the Groomly REST API
- * (/api/clients, /api/dogs and /api/settings), so components never build fetch requests by
- * hand. Inputs are ids, search text and client or dog form values. Each
+ * (/api/clients, /api/dogs, /api/appointments, /api/settings, /api/services and
+ * /api/users), so components never build fetch requests by hand. Inputs are ids, search text and client or dog form values. Each
  * function sends the matching HTTP method (GET, POST, PUT or DELETE) with a
  * JSON body, waits for the response asynchronously and parses it. Outputs
  * are the typed data from the server; a failed request throws an ApiError
@@ -13,6 +13,7 @@
  */
 import type { Client, ClientInput, ClientSummary, Dog, DogInput, DogWithOwner } from "@/lib/clients";
 import type { Settings } from "@/lib/settings";
+import type { ServiceRecord, StaffMember } from "@/lib/admin";
 import type { ReminderResponse } from "@/lib/reminders";
 import type { AppointmentStatus, CalendarAppointment, ServiceOption, VisitNote } from "@/lib/booking";
 
@@ -199,6 +200,72 @@ export async function getClientVisits(clientId: string, signal?: AbortSignal): P
 export async function listServices(signal?: AbortSignal): Promise<ServiceOption[]> {
   const { services } = await request<{ services: ServiceOption[] }>("/api/services", { signal });
   return services;
+}
+
+// ---------------------------------------------------------------------------
+// Price list and staff accounts (owner only: employees get 403)
+// ---------------------------------------------------------------------------
+
+/** Body for adding or replacing a service. */
+export type ServiceInput = { name: string; basePrice: number; durationMin: number; active: boolean };
+
+/** Every service, including hidden ones (owner only). */
+export async function listAllServices(signal?: AbortSignal): Promise<ServiceRecord[]> {
+  const { services } = await request<{ services: ServiceRecord[] }>("/api/services?all=1", { signal, cache: "no-store" });
+  return services;
+}
+
+export async function createService(input: ServiceInput): Promise<ServiceRecord> {
+  const { service } = await request<{ service: ServiceRecord }>("/api/services", { method: "POST", body: jsonBody(input) });
+  return service;
+}
+
+export async function updateService(id: string, input: ServiceInput): Promise<ServiceRecord> {
+  const { service } = await request<{ service: ServiceRecord }>(`/api/services/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: jsonBody(input),
+  });
+  return service;
+}
+
+/** Shows or hides a service on the booking form without touching its price. */
+export async function setServiceActive(id: string, active: boolean): Promise<ServiceRecord> {
+  const { service } = await request<{ service: ServiceRecord }>(`/api/services/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: jsonBody({ active }),
+  });
+  return service;
+}
+
+export async function deleteService(id: string): Promise<void> {
+  await request(`/api/services/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+/** The owner and every employee of the salon. */
+export async function listStaff(signal?: AbortSignal): Promise<StaffMember[]> {
+  const { users } = await request<{ users: StaffMember[] }>("/api/users", { signal, cache: "no-store" });
+  return users;
+}
+
+export async function createStaff(input: { name: string; email: string; password: string }): Promise<StaffMember> {
+  const { user } = await request<{ user: StaffMember }>("/api/users", { method: "POST", body: jsonBody(input) });
+  return user;
+}
+
+/** Any of: rename, new email, turn on/off, new password. */
+export async function updateStaff(
+  id: string,
+  changes: Partial<{ name: string; email: string; active: boolean; password: string }>,
+): Promise<StaffMember> {
+  const { user } = await request<{ user: StaffMember }>(`/api/users/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: jsonBody(changes),
+  });
+  return user;
+}
+
+export async function deleteStaff(id: string): Promise<void> {
+  await request(`/api/users/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 // ---------------------------------------------------------------------------

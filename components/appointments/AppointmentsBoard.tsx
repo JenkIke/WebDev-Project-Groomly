@@ -1,6 +1,7 @@
 /*
  * File: components/appointments/AppointmentsBoard.tsx
  * Author: Evgeny Kutepov
+ * Date: 2026-12-06
  * Description: Main view of the /appointments page: a Google-Calendar-style
  * week grid with the clients sidebar on the right.
  * - Drag a dog (or a client with one dog) from the sidebar onto the grid to

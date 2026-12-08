@@ -1,3 +1,15 @@
+/*
+ * File: components/AppHeader.tsx
+ * Author: Evgeny Kutepov
+ * Edited by: Harderick Dhillon
+ * Date: 2026-12-05
+ * Description: The bar across the top of every signed-in page. Inputs are the current URL
+ * and the sidebar's state (open, collapsed to icons, or hidden on phones).
+ * The calendar pages (/ and /appointments) draw their own header, so it
+ * renders nothing there. Elsewhere, when the sidebar is closed it shows the
+ * Groomly name (and on phones the paw logo too) so the brand is always on
+ * screen. The output is the header bar, or nothing.
+ */
 "use client";
 
 import { usePathname } from "next/navigation";

@@ -1,3 +1,15 @@
+/*
+ * File: components/SignOutButton.tsx
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
+ * Edited by: Jedidiah Belayneh
+ * Date: 2026-11-27
+ * Description: The red "Sign out" button in the sidebar footer. It takes no input apart
+ * from the click. It is a small form that posts to the signOutAction server
+ * action (lib/auth/actions.ts), which ends the session and redirects to
+ * /login. When the sidebar is collapsed to icons, only the log-out icon
+ * shows and a tooltip gives the label. The output is a signed-out user on
+ * the login page.
+ */
 import { LogOut } from "lucide-react";
 import { signOutAction } from "@/lib/auth/actions";
 import { SidebarMenuButton } from "@/components/ui/sidebar";

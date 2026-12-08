@@ -1,6 +1,7 @@
 /*
  * File: app/appointments/page.tsx
  * Author: Evgeny Kutepov
+ * Date: 2026-12-06
  * Description: Route for /appointments: a week calendar with a clients
  * sidebar. Drag a client's dog onto the calendar to book it, drag an
  * appointment to move it, or stretch its bottom edge to change its length.

@@ -20,7 +20,7 @@ import {
   jsonError,
   parseBody,
   prismaErrorCode,
-  requireUserId,
+  requireAccount,
   serverError,
   validate,
 } from "@/lib/api-helpers";
@@ -35,7 +35,7 @@ const NOT_FOUND = "Client not found.";
 // ---------------------------------------------------------------------------
 
 export async function GET(_request: Request, { params }: RouteContext) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const { id } = await params;
@@ -43,7 +43,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
   try {
     const row = await prisma.client.findFirst({
-      where: { id, ownerId: auth.userId },
+      where: { id, ownerId: auth.ownerId },
       include: { dogs: { orderBy: { name: "asc" } } },
     });
     if (!row) return jsonError(404, NOT_FOUND);
@@ -73,7 +73,7 @@ async function saveClient(id: string, ownerId: string, input: ClientInput) {
 }
 
 export async function PUT(request: Request, { params }: RouteContext) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const { id } = await params;
@@ -82,11 +82,11 @@ export async function PUT(request: Request, { params }: RouteContext) {
   const parsed = await parseBody(request, clientInputSchema);
   if ("response" in parsed) return parsed.response;
 
-  return saveClient(id, auth.userId, parsed.data);
+  return saveClient(id, auth.ownerId, parsed.data);
 }
 
 export async function PATCH(request: Request, { params }: RouteContext) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const { id } = await params;
@@ -96,7 +96,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   if ("response" in patch) return patch.response;
 
   try {
-    const existing = await prisma.client.findFirst({ where: { id, ownerId: auth.userId } });
+    const existing = await prisma.client.findFirst({ where: { id, ownerId: auth.ownerId } });
     if (!existing) return jsonError(404, NOT_FOUND);
 
     // Merge the change into the stored record, then check the whole thing
@@ -104,7 +104,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     const merged = validate({ ...clientInputFromJson(toClientJson(existing)), ...patch.data }, clientInputSchema);
     if ("response" in merged) return merged.response;
 
-    return saveClient(id, auth.userId, merged.data);
+    return saveClient(id, auth.ownerId, merged.data);
   } catch (error) {
     return serverError("PATCH /api/clients/[id]", error);
   }
@@ -115,7 +115,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 // ---------------------------------------------------------------------------
 
 export async function DELETE(_request: Request, { params }: RouteContext) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const { id } = await params;
@@ -123,7 +123,7 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
 
   try {
     // The client's dogs are deleted with it (onDelete: Cascade in the schema).
-    await prisma.client.delete({ where: { id, ownerId: auth.userId } });
+    await prisma.client.delete({ where: { id, ownerId: auth.ownerId } });
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     const code = prismaErrorCode(error);

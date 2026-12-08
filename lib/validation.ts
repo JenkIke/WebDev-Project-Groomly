@@ -2,9 +2,10 @@
  * File: lib/validation.ts
  * Author: Isaac Jenkins (STAX OVERFLOWERS)
  * Date: 2026-12-05
- * Description: Zod schemas that check every client and dog request body
- * before it reaches the database (Architecture Design, section 5). Inputs are
- * the untrusted JSON bodies sent to the /api/clients and /api/dogs routes.
+ * Description: Zod schemas that check every request body before it reaches
+ * the database (Architecture Design, section 5). Inputs are the untrusted JSON
+ * bodies sent to the /api/clients, /api/dogs, /api/appointments, /api/settings,
+ * /api/services and /api/users routes.
  * Each schema trims text, enforces required fields and lengths, and checks
  * phone, email and date formats; the "patch" schemas accept any subset of the
  * fields for PATCH requests. Outputs are typed, cleaned values, or a Zod
@@ -183,3 +184,52 @@ export const settingsInputSchema = z.object({
     message: "Add the postal code so Get directions finds the right place.",
     path: ["businessPostalCode"],
   });
+
+// ---------------------------------------------------------------------------
+// Services (the owner's price list, /admin/services). Owner (ADMIN) only.
+// ---------------------------------------------------------------------------
+
+/** POST /api/services and PUT /api/services/[id] body. */
+export const serviceInputSchema = z.object({
+  name: requiredText("Name", 60),
+  basePrice: z
+    .number({ error: "Enter a price." })
+    .min(0, "The price can't be negative.")
+    .max(10_000, "Keep the price under $10,000.")
+    // whole cents only: 12.5 and 12.50 are fine, 12.505 is not
+    .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6, "Use at most 2 decimal places."),
+  durationMin: z
+    .number({ error: "Enter a length in minutes." })
+    .int("Use whole minutes.")
+    .min(5, "A service takes at least 5 minutes.")
+    .max(MAX_APPOINTMENT_MINUTES, `Keep it under ${MAX_APPOINTMENT_MINUTES / 60} hours.`),
+  active: z.boolean().default(true),
+});
+
+/** PATCH /api/services/[id] body, e.g. { active: false } to hide a service. */
+export const servicePatchSchema = serviceInputSchema.partial().strict();
+
+// ---------------------------------------------------------------------------
+// Staff accounts (/admin/staff). Owner (ADMIN) only.
+// ---------------------------------------------------------------------------
+
+const staffEmail = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address."));
+const staffPassword = z.string().min(8, "Password must be at least 8 characters.").max(72, "Keep the password under 72 characters.");
+
+/** POST /api/users body: a new employee account. */
+export const staffCreateSchema = z.object({
+  name: requiredText("Name", 80),
+  email: staffEmail,
+  password: staffPassword,
+});
+
+/** PATCH /api/users/[id] body: rename, change email, turn on/off, or set a new password. */
+export const staffPatchSchema = z
+  .object({
+    name: requiredText("Name", 80),
+    email: staffEmail,
+    active: z.boolean(),
+    password: staffPassword,
+  })
+  .partial()
+  .strict();

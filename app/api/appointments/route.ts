@@ -1,6 +1,7 @@
 /*
  * File: app/api/appointments/route.ts
  * Author: Evgeny Kutepov
+ * Date: 2026-12-06
  * Description: REST endpoint for the appointment collection (Appointment
  * scheduling service). GET takes ?from= and ?to= (ISO timestamps, at most
  * 62 days apart) and returns the signed-in account's appointments that
@@ -15,7 +16,7 @@ import { prisma } from "@/lib/db";
 import { MAX_RANGE_DAYS } from "@/lib/booking";
 import { appointmentCreateSchema } from "@/lib/validation";
 import { appointmentInclude, toAppointmentJson } from "@/lib/serializers";
-import { jsonError, parseBody, requireUserId, serverError } from "@/lib/api-helpers";
+import { jsonError, parseBody, requireAccount, serverError } from "@/lib/api-helpers";
 import { loadServices } from "@/lib/appointment-pricing";
 
 // ---------------------------------------------------------------------------
@@ -23,7 +24,7 @@ import { loadServices } from "@/lib/appointment-pricing";
 // ---------------------------------------------------------------------------
 
 export async function GET(request: NextRequest) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const from = new Date(request.nextUrl.searchParams.get("from") ?? "");
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
   try {
     const rows = await prisma.appointment.findMany({
       // Overlaps the range: starts before it ends, ends after it starts.
-      where: { ownerId: auth.userId, startTime: { lt: to }, endTime: { gt: from } },
+      where: { ownerId: auth.ownerId, startTime: { lt: to }, endTime: { gt: from } },
       orderBy: { startTime: "asc" },
       include: appointmentInclude,
     });
@@ -53,7 +54,7 @@ export async function GET(request: NextRequest) {
 // ---------------------------------------------------------------------------
 
 export async function POST(request: Request) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const parsed = await parseBody(request, appointmentCreateSchema);
@@ -61,15 +62,15 @@ export async function POST(request: Request) {
   const { dogId, startTime, endTime, serviceIds } = parsed.data;
 
   try {
-    const dog = await prisma.dog.findFirst({ where: { id: dogId, ownerId: auth.userId }, select: { id: true } });
+    const dog = await prisma.dog.findFirst({ where: { id: dogId, ownerId: auth.ownerId }, select: { id: true } });
     if (!dog) return jsonError(404, "Dog not found.");
 
-    const services = await loadServices(auth.userId, serviceIds);
+    const services = await loadServices(auth.ownerId, serviceIds);
     if ("response" in services) return services.response;
 
     const row = await prisma.appointment.create({
       data: {
-        ownerId: auth.userId,
+        ownerId: auth.ownerId,
         dogId,
         startTime: new Date(startTime),
         endTime: new Date(endTime),

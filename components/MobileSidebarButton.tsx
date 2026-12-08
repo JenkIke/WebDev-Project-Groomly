@@ -1,3 +1,14 @@
+/*
+ * File: components/MobileSidebarButton.tsx
+ * Author: Evgeny Kutepov
+ * Edited by: Harderick Dhillon
+ * Date: 2026-12-05
+ * Description: The round blue menu button in the bottom-left corner on phones. Its input
+ * is the sidebar state from useSidebar(). On screens under 768px, while the
+ * sidebar is hidden, it shows a floating button; tapping it opens the
+ * sidebar. On tablets and computers, or while the sidebar is already open,
+ * it renders nothing. The output is the button, sized to be easy to tap.
+ */
 "use client";
 
 import { Menu } from "lucide-react";

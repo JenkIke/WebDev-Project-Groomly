@@ -1,3 +1,16 @@
+/*
+ * File: components/reminders/ReminderDashboard.tsx
+ * Author: Jedidiah Belayneh (STAX OVERFLOWERS)
+ * Date: 2026-12-05
+ * Description: Main view of the /reminders page. On load it asks GET /api/reminders for
+ * every upcoming appointment's reminder status, and a Refresh button loads
+ * it again. Inputs are the text typed in the search box (client, dog or
+ * email) and the status filter. It counts reminders by status (recorded,
+ * scheduled, pending, overdue, no email), filters the list, and formats
+ * times in Calgary time using lib/reminders.ts. The output is summary cards
+ * plus a responsive list of reminders with a coloured status badge, and a
+ * message if loading fails.
+ */
 "use client";
 
 import { useEffect, useState } from "react";

@@ -1,3 +1,7 @@
+// File: proxy.ts
+// Author: Harderick Dhillon (STAX OVERFLOWERS)
+// Date: 2026-11-27
+//
 // Must stay in the project root, next to the app/ folder (Next.js requirement).
 // Next.js 16+: file name is proxy.ts
 // Next.js 15 or older: rename it to middleware.ts (same contents).

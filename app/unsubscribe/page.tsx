@@ -1,6 +1,6 @@
 /*
  * File: app/unsubscribe/page.tsx
- * Author: dep (STAX OVERFLOWERS)
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
  * Date: 2026-12-05
  * Description: Public page a client reaches from the "Opt out of these
  * emails" link in a reminder email. No login is needed: the link's

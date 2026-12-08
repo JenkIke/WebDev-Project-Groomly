@@ -1,3 +1,16 @@
+/*
+ * File: components/AppShell.tsx
+ * Author: Evgeny Kutepov
+ * Edited by: Harderick Dhillon, Isaac Jenkins
+ * Date: 2026-12-05
+ * Description: Server side of the app layout, rendered around every page by
+ * app/layout.tsx. Its input is the page content and the visitor's session
+ * cookie. It reads the session on every request (never prerendered, because
+ * each visitor's session is different), works out whether someone is signed
+ * in and whether they are the salon owner (ADMIN), and passes both to
+ * AppFrame. The output is the page wrapped in the sidebar and header for
+ * signed-in users, or the bare page for signed-out visitors and public pages.
+ */
 import { connection } from "next/server";
 import { auth } from "@/lib/auth/auth";
 import { AppFrame } from "@/components/AppFrame";
@@ -15,5 +28,9 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
   await connection();
   const session = await auth();
 
-  return <AppFrame signedIn={Boolean(session)}>{children}</AppFrame>;
+  return (
+    <AppFrame signedIn={Boolean(session)} isAdmin={session?.user?.role === "ADMIN"}>
+      {children}
+    </AppFrame>
+  );
 }
