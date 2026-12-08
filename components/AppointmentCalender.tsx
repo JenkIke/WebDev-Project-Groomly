@@ -1,3 +1,15 @@
+/*
+ * File: components/AppointmentCalender.tsx
+ * Author: Evgeny Kutepov
+ * Date: 2026-11-25
+ * Description: An early calendar prototype from the first sprint, built with the shadcn
+ * Calendar and three hard-coded sample appointments. Its input is the day
+ * the user picks. It underlines days that have bookings and lists the
+ * selected day's appointments, or the upcoming ones when no day is picked.
+ * It is not used anywhere now: MonthCalender and the /appointments board
+ * replaced it with real data from the API. It can be deleted once the team
+ * agrees.
+ */
 "use client";
 
 import { useState } from "react";

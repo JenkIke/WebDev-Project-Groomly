@@ -17,7 +17,7 @@ import { prisma } from "@/lib/db";
 import type { DogWithOwner } from "@/lib/clients";
 import { dogCreateSchema } from "@/lib/validation";
 import { toDogData, toDogJson } from "@/lib/serializers";
-import { isUuid, jsonError, parseBody, requireUserId, serverError } from "@/lib/api-helpers";
+import { isUuid, jsonError, parseBody, requireAccount, serverError } from "@/lib/api-helpers";
 
 /** Most dogs a search returns (enough for a booking picker). */
 const DOG_SEARCH_LIMIT = 20;
@@ -27,13 +27,13 @@ const DOG_SEARCH_LIMIT = 20;
 // ---------------------------------------------------------------------------
 
 export async function GET(request: NextRequest) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const clientId = request.nextUrl.searchParams.get("clientId");
   const query = (request.nextUrl.searchParams.get("q") ?? "").trim();
 
-  const where: Prisma.DogWhereInput = { ownerId: auth.userId };
+  const where: Prisma.DogWhereInput = { ownerId: auth.ownerId };
   if (clientId !== null) {
     if (!isUuid(clientId)) return NextResponse.json({ dogs: [] });
     where.clientId = clientId;
@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
 // ---------------------------------------------------------------------------
 
 export async function POST(request: Request) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const parsed = await parseBody(request, dogCreateSchema);
@@ -85,13 +85,13 @@ export async function POST(request: Request) {
   try {
     // The owner must be one of this account's clients.
     const client = await prisma.client.findFirst({
-      where: { id: clientId, ownerId: auth.userId },
+      where: { id: clientId, ownerId: auth.ownerId },
       select: { id: true },
     });
     if (!client) return jsonError(404, "Client not found.");
 
     const row = await prisma.dog.create({
-      data: { ...toDogData(dogInput), clientId, ownerId: auth.userId },
+      data: { ...toDogData(dogInput), clientId, ownerId: auth.ownerId },
     });
     return NextResponse.json({ dog: toDogJson(row) }, { status: 201 });
   } catch (error) {

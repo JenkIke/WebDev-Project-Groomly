@@ -1,6 +1,7 @@
 /*
  * File: components/appointments/ClientPanel.tsx
  * Author: Evgeny Kutepov
+ * Date: 2026-12-06
  * Description: The clients sidebar on the /appointments page. Searches the
  * account's clients (GET /api/clients, same search as the Clients page) and
  * lists each with their dogs. Dogs can be dragged onto the calendar to book

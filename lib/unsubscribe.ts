@@ -1,6 +1,6 @@
 /*
  * File: lib/unsubscribe.ts
- * Author: dep (STAX OVERFLOWERS)
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
  * Date: 2026-12-05
  * Description: Builds and checks the "Opt out of these emails" links in
  * client reminder emails. The person clicking isn't signed in, so the link

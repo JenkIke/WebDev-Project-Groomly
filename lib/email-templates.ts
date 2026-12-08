@@ -1,3 +1,7 @@
+// File: lib/email-templates.ts
+// Author: Harderick Dhillon (STAX OVERFLOWERS)
+// Date: 2026-12-05
+//
 // The WORDING and LOOK of each email lives here, separate from the sending
 // logic (lib/email.ts) and the scheduling logic (app/api/cron/reminders).
 // To change how an email looks, you only ever edit this file.

@@ -1,3 +1,18 @@
+/*
+ * File: app/signup/actions.ts
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
+ * Edited by: Isaac Jenkins (owner role, 2026-12-07)
+ * Date: 2026-11-27
+ * Description: Server action behind the /signup form (Account and login
+ * service). Its input is the submitted form: name, email, password, password
+ * confirmation and an optional invite code. It checks the fields with Zod,
+ * checks the invite code when SIGNUP_CODE is set in .env, hashes the password
+ * with bcrypt and creates the account. Signing up creates a new salon, so the
+ * new account is that salon's owner (ADMIN) and starts with its own editable
+ * price list; employees are added later by the owner on /admin/staff, not
+ * here. The output is an error message for the form, or a successful log-in
+ * that redirects to the dashboard.
+ */
 "use server";
 
 import bcrypt from "bcryptjs";
@@ -48,8 +63,10 @@ export async function register(
         name,
         email,
         passwordHash: await bcrypt.hash(password, 12),
-        role: "STAFF", // new sign-ups are never admins
-        // every account starts with its own editable price list
+        // Signing up creates a new salon: this person is its owner. Employees
+        // (STAFF) are added by the owner on /admin/staff instead.
+        role: "ADMIN",
+        // every salon starts with its own editable price list
         services: { create: DEFAULT_SERVICES },
       },
     });

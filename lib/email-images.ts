@@ -1,3 +1,7 @@
+// File: lib/email-images.ts
+// Author: Harderick Dhillon (STAX OVERFLOWERS)
+// Date: 2026-12-05
+//
 // Images used inside the emails, stored as base64 text so they work
 // everywhere: locally, on Vercel, and in every inbox.
 //

@@ -1,6 +1,6 @@
 /*
  * File: components/PhoneInput.tsx
- * Author: dep (STAX OVERFLOWERS)
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
  * Date: 2026-12-05
  * Description: The phone number box used on every form (client form and
  * Settings). It is two inputs side by side: a small country code box with a

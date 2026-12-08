@@ -133,7 +133,18 @@ The seeded development login is `admin@groomly.test` / `ChangeMe123!`. This is f
 
 ### 4. Set up authentication (Auth.js)
 
-Anyone can create an account with an email and password. Accounts live in the `User` table in Neon, and passwords are stored as bcrypt hashes (never as plain text). **Every account only sees its own clients, dogs, services and appointments.** A login lasts 8 hours and is extended while you keep using the app. Clicking **Sign out** ends it right away.
+Accounts live in the `User` table in Neon, and passwords are stored as bcrypt hashes (never as plain text). A login lasts 8 hours and is extended while you keep using the app. Clicking **Sign out** ends it right away.
+
+**Two access levels.** Each salon has one owner and any number of employees, and **a salon only ever sees its own clients, dogs, services and appointments.**
+
+| Role | How the account is made | Can do |
+| --- | --- | --- |
+| `ADMIN` (owner) | Signs up at `/signup` (this creates a new salon with the default price list) | Everything below, plus **Services** (`/admin/services`: set prices), **Staff** (`/admin/staff`: add, edit, turn off employees) and **Settings** |
+| `STAFF` (employee) | The owner adds them on `/admin/staff` with a name, email and starting password. The employee then logs in at `/login` (they don't use `/signup`) | Dashboard, Appointments (book from the price list), Clients and dogs, visit notes, Reminders. **Can't** change prices, staff or settings |
+
+Employees work on their owner's data: `User.salonOwnerId` points to the owner, and the session's `ownerId` is the owner's id. Owner-only pages are blocked three times: `proxy.ts` redirects employees, the page checks with `requireAdmin()` (`components/admin/OwnerOnly.tsx`), and the API route answers **403** (`requireAdmin()` in `lib/api-helpers.ts`). Turning an employee off locks them out on their next request.
+
+Demo accounts from the seed (`npx prisma db seed --config prisma7.config.ts`), both with password `ChangeMe123!`: `admin@groomly.test` (owner) and `staff@groomly.test` (employee of that salon).
 
 **Authentication packages** (already installed by `npm install`):
 
@@ -203,9 +214,10 @@ npm run dev
 | `proxy.ts` | Sends anyone who isn't signed in to `/login`. It must stay in the project root. On Next.js 15 or older, rename it to `middleware.ts` |
 | `lib/auth/auth.ts` | The email and password check against the `User` table |
 | `lib/auth/auth.config.ts` | Session length, public pages (`/login`, `/signup`), and role/id in the session |
-| `lib/auth/session.ts` | `requireUser()` for pages and `getUserId()` for API routes |
+| `lib/auth/session.ts` | `requireUser()` and `requireAdmin()` for pages |
+| `lib/api-helpers.ts` | `requireAccount()` and `requireAdmin()` for API routes (401 / 403) |
 | `lib/auth/actions.ts` | The sign-out server action |
-| `lib/auth/next-auth.d.ts` | TypeScript types for `session.user.id` and `session.user.role` |
+| `lib/auth/next-auth.d.ts` | TypeScript types for `session.user.id`, `role` and `ownerId` |
 | `lib/default-services.ts` | The starter price list every new account receives |
 | `app/api/auth/[...nextauth]/route.ts` | Auth.js endpoints |
 | `app/login/`, `app/signup/` | The login and sign-up pages |
@@ -213,24 +225,26 @@ npm run dev
 
 #### Rule for every API route and page that reads data
 
-Signing in only proves who someone is. Your code has to keep accounts apart, so **every database query must filter by `ownerId`**:
+Signing in only proves who someone is. Your code has to keep salons apart, so **every database query must filter by `ownerId`** (the salon owner's id, which is also right for employees):
 
 ```ts
-import { getUserId } from "@/lib/auth/session";
+import { requireAccount, requireAdmin } from "@/lib/api-helpers";
 import { prisma } from "@/lib/db";
 
-const userId = await getUserId();
-if (!userId) return new Response("Unauthorized", { status: 401 });
+const auth = await requireAccount(); // or requireAdmin() for owner-only routes (403 for employees)
+if ("response" in auth) return auth.response; // 401 JSON
 
 // list
-const dogs = await prisma.dog.findMany({ where: { ownerId: userId } });
+const dogs = await prisma.dog.findMany({ where: { ownerId: auth.ownerId } });
 
 // single record: filter by BOTH id and owner
-const dog = await prisma.dog.findFirst({ where: { id, ownerId: userId } });
+const dog = await prisma.dog.findFirst({ where: { id, ownerId: auth.ownerId } });
 
 // create: always set the owner yourself
-await prisma.dog.create({ data: { ...fields, ownerId: userId } });
+await prisma.dog.create({ data: { ...fields, ownerId: auth.ownerId } });
 ```
+
+Use `auth.userId` only for "who did this" (e.g. a visit note's author).
 
 Never trust an `ownerId` or `userId` sent from the browser. When you create a dog, check that its `clientId` belongs to the same user.
 
@@ -253,7 +267,7 @@ The app sends two kinds of automatic emails through a shared Gmail account. Gmai
 | Email | Sent to | When |
 | --- | --- | --- |
 | Appointment reminder | The **client** (pet owner), one email per appointment | About 24 hours before the appointment |
-| Daily schedule | The **groomer** (the user), one email with all of their appointments | Every night at 11:59 PM, for the next day |
+| Daily schedule | The **groomer** (the user), one email with all of their appointments | Every night around 11 PM, for the next day |
 
 **Email packages** (already installed by `npm install`):
 
@@ -337,7 +351,7 @@ Each groomer opens **Settings** at the bottom of the sidebar (`/settings`) to se
 
 | Setting | Used for |
 | --- | --- |
-| Daily schedule for me (on/off) | Turns the 11:59 PM schedule email on or off. On by default |
+| Daily schedule for me (on/off) | Turns the nightly schedule email on or off. On by default |
 | Reminder emails to my clients (on/off) | Turns client reminder emails on or off for all of this groomer's clients. On by default |
 | Send my schedule to | Where the daily schedule email goes. Empty means the login email |
 | Phone number | Country code (default `+1`) and a 10-digit number, shown to clients with tap-to-call. Empty means hidden |
@@ -373,7 +387,7 @@ Each account can send one test every 30 seconds, so a double click can't use up 
 | `app/api/settings/route.ts` | `GET` and `PUT` the signed-in groomer's settings |
 | `lib/email-images.ts` | The logo and icons, stored as base64 PNGs and attached to each email |
 | `lib/cron-auth.ts` | The `CRON_SECRET` check shared by the cron routes |
-| `app/api/cron/reminders/route.ts` | Client reminders (runs every 15 minutes) |
+| `app/api/cron/reminders/route.ts` | Client reminders (runs once a day, see Scheduling) |
 | `app/api/cron/groomer-digest/route.ts` | Groomer daily schedule (runs once a day) |
 | `app/api/dev/email-preview/route.ts` | The preview and test links above (development only) |
 | `components/PhoneInput.tsx` | The country code + phone number box used on every form |
@@ -383,14 +397,14 @@ Each account can send one test every 30 seconds, so a double click can't use up 
 
 #### Scheduling (after deploying)
 
-The emails are sent by [cron-job.org](https://cron-job.org) (free), which calls the routes on a timer. It can't reach `localhost`, so this only works on the deployed site. Add `GMAIL_USER`, `GMAIL_APP_PASSWORD` and `CRON_SECRET` to Vercel under **Project Settings > Environment Variables** first.
+The emails are sent by **Vercel Cron**, set up in `vercel.json`. Vercel only runs it on the deployed site (never on `localhost`), so test locally with the terminal commands above. Add `GMAIL_USER`, `GMAIL_APP_PASSWORD` and `CRON_SECRET` to Vercel under **Project Settings > Environment Variables** first. When `CRON_SECRET` is set, Vercel sends `Authorization: Bearer <CRON_SECRET>` by itself.
 
-| Job | URL | Schedule |
-| --- | --- | --- |
-| Client reminders | `https://<your-site>/api/cron/reminders` | Every 15 minutes |
-| Groomer schedule | `https://<your-site>/api/cron/groomer-digest` | Every day at 23:59, **once only** (running it twice sends the schedule twice) |
+| Job | Route | `vercel.json` schedule (UTC) | Calgary time |
+| --- | --- | --- | --- |
+| Client reminders | `/api/cron/reminders` | `0 16 * * *` | about 9 AM daily (10 AM in summer). Reminds every appointment in the next 40 hours that hasn't had one, i.e. all of tomorrow |
+| Groomer schedule | `/api/cron/groomer-digest` | `0 6 * * *` | about 11 PM daily (midnight in summer). **Once a day only**: running it twice sends the schedule twice |
 
-For both jobs: set the time zone to `America/Edmonton`, and under **Advanced > Headers** add `Authorization` with the value `Bearer <CRON_SECRET>` (the same value as on Vercel). Use **Test run** to check: a `401` means the secret doesn't match.
+Vercel's free (Hobby) plan allows each job **once a day** and may start it any time within that hour. To check a run, open the project on Vercel, go to **Settings > Cron Jobs**, and click **Run** or view the logs. A `401` there means `CRON_SECRET` is missing on Vercel.
 
 #### Email troubleshooting
 

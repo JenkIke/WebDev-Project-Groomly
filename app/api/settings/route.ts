@@ -1,6 +1,6 @@
 /*
  * File: app/api/settings/route.ts
- * Author: dep (STAX OVERFLOWERS)
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
  * Date: 2026-12-05
  * Description: REST endpoint for the signed-in groomer's own settings (the
  * /settings page): the on/off switches for the daily schedule and client
@@ -16,7 +16,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { settingsInputSchema } from "@/lib/validation";
 import { normalizePhone } from "@/lib/clients";
-import { jsonError, parseBody, requireUserId, serverError } from "@/lib/api-helpers";
+import { jsonError, parseBody, requireAdmin, serverError } from "@/lib/api-helpers";
 import { settingsFromRow, type SettingsRow } from "@/lib/settings";
 
 // Only these columns are read, so the password hash never leaves the database
@@ -52,7 +52,7 @@ function toSettingsJson(row: SettingsRow & { name: string; email: string }) {
 // ---------------------------------------------------------------------------
 
 export async function GET() {
-  const auth = await requireUserId();
+  const auth = await requireAdmin();
   if ("response" in auth) return auth.response;
 
   try {
@@ -70,7 +70,7 @@ export async function GET() {
 // ---------------------------------------------------------------------------
 
 export async function PUT(request: Request) {
-  const auth = await requireUserId();
+  const auth = await requireAdmin();
   if ("response" in auth) return auth.response;
 
   const parsed = await parseBody(request, settingsInputSchema);

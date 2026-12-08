@@ -1,6 +1,6 @@
 /*
  * File: app/unsubscribe/actions.ts
- * Author: dep (STAX OVERFLOWERS)
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
  * Date: 2026-12-05
  * Description: Server action behind the "Opt out" button on the public
  * /unsubscribe page. Its input is the submitted form, which carries the

@@ -1,6 +1,6 @@
 /*
  * File: components/Switch.tsx
- * Author: dep (STAX OVERFLOWERS)
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
  * Date: 2026-12-05
  * Description: The blue on/off switch used on the Settings page and on a
  * client's page (reminder emails). One click flips it. It's a <button> with

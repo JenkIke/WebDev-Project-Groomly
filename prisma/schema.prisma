@@ -25,8 +25,12 @@ enum AppointmentStatus {
   NO_SHOW
 }
 
-// Every account owns its own data. Clients, Dogs, Services and
-// Appointments all carry an ownerId, and every query must filter by it.
+// Every salon owns its own data. Clients, Dogs, Services and Appointments
+// all carry an ownerId (the salon OWNER's user id), and every query must
+// filter by it. Two kinds of account:
+//   ADMIN = salon owner. Signs up at /signup; salonOwnerId is null.
+//   STAFF = employee. Added by the owner on /admin/staff; salonOwnerId points
+//           to the owner, so they work on the owner's data (ownerId).
 model User {
   id           String   @id @default(uuid()) @db.Uuid
   name         String
@@ -35,6 +39,11 @@ model User {
   role         Role     @default(STAFF)
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
+
+  // STAFF only: the owner (ADMIN) whose salon this employee works in.
+  salonOwnerId String? @db.Uuid
+  salonOwner   User?   @relation("SalonStaff", fields: [salonOwnerId], references: [id])
+  staff        User[]  @relation("SalonStaff")
 
   // Settings page (/settings). All optional: null means "use the default".
   scheduleEmailsEnabled  Boolean @default(true) // opt in/out of the daily schedule email
@@ -57,6 +66,8 @@ model User {
   services     Service[]
   appointments Appointment[]
   visitNotes   VisitNote[]
+
+  @@index([salonOwnerId])
 }
 
 model Client {

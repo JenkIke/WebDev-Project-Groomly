@@ -1,3 +1,16 @@
+/*
+ * File: components/AppFrame.tsx
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
+ * Edited by: Isaac Jenkins
+ * Date: 2026-12-05
+ * Description: Client side of the app layout. Inputs are whether someone is
+ * signed in, whether they are the salon owner (from AppShell), the current URL
+ * and the page content. Signed-out visitors and public pages such as
+ * /unsubscribe get the page on its own. Everyone else gets the staff layout:
+ * the sidebar (with the owner-only links when isAdmin is true), the floating
+ * menu button on phones and the top header around the page. The output is the
+ * framed page.
+ */
 "use client";
 
 import { usePathname } from "next/navigation";
@@ -19,7 +32,15 @@ const PUBLIC_PAGES = ["/unsubscribe"];
  * around the page. It's a client component because it needs usePathname()
  * to know which page is open; AppShell (server) decides if someone is signed in.
  */
-export function AppFrame({ signedIn, children }: { signedIn: boolean; children: React.ReactNode }) {
+export function AppFrame({
+  signedIn,
+  isAdmin,
+  children,
+}: {
+  signedIn: boolean;
+  isAdmin: boolean; // salon owner: show the owner-only links in the sidebar
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
 
   // Signed out, or a public page: just the page itself, no app around it
@@ -27,7 +48,7 @@ export function AppFrame({ signedIn, children }: { signedIn: boolean; children: 
 
   return (
     <SidebarProvider>
-      <AppSidebar />
+      <AppSidebar isAdmin={isAdmin} />
       <MobileSidebarButton />
 
       <SidebarInset className="min-w-0">

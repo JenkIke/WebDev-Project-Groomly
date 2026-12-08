@@ -1,3 +1,7 @@
+// File: lib/email.ts
+// Author: Harderick Dhillon (STAX OVERFLOWERS)
+// Date: 2026-12-05
+//
 // Sends email through Gmail's SMTP server using Nodemailer.
 // Gmail delivers to ANY address (gmail, yahoo, outlook, hotmail, school...).
 //

@@ -1,7 +1,13 @@
+// File: app/api/cron/reminders/route.ts
+// Author: Harderick Dhillon (STAX OVERFLOWERS)
+// Date: 2026-12-05
+//
 // GET /api/cron/reminders: CLIENT reminders
-// Called every ~15 min by cron-job.org. Finds BOOKED appointments starting in
-// the next 24 hours that haven't been reminded yet, emails each CLIENT once,
-// then marks the appointment so nobody gets a second email.
+// Called ONCE A DAY by Vercel Cron (vercel.json: "0 16 * * *" UTC, about
+// 9 AM Calgary time; Vercel's free plan allows one run a day and may start it
+// any time within that hour). Finds BOOKED appointments starting in the next
+// 40 hours that haven't been reminded yet, emails each CLIENT once, then
+// marks the appointment so nobody gets a second email.
 //
 // Groomers are NOT emailed here: they get ONE daily schedule email from
 // app/api/cron/groomer-digest instead of one email per appointment.
@@ -20,22 +26,29 @@ import { isCronAuthorized } from "@/lib/cron-auth";
 import { unsubscribeUrls } from "@/lib/unsubscribe";
 import { settingsFromRow } from "@/lib/settings";
 
+// How far ahead each daily run looks (see step 2).
+const REMINDER_WINDOW_HOURS = 40;
+
 export async function GET(request: Request) {
-  // 1. SECURITY: only cron-job.org (which knows CRON_SECRET) gets in.
+  // 1. SECURITY: only Vercel Cron (which sends CRON_SECRET) gets in.
   if (!isCronAuthorized(request)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // 2. The time window: from right now until 24 hours from now.
+  // 2. The time window: from right now until 40 hours from now. Run once a
+  //    day at ~9 AM, that covers the rest of today and ALL of tomorrow, so
+  //    every appointment is reminded the day before (or the same morning if
+  //    it was booked after the last run). A 24-hour window would remind a
+  //    2 PM appointment only on its own morning.
   const now = new Date();
-  const in24h = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const windowEnd = new Date(now.getTime() + REMINDER_WINDOW_HOURS * 60 * 60 * 1000);
 
   // 3. FIND appointments that need a reminder.
   const appointments = await prisma.appointment.findMany({
     where: {
       status: "BOOKED",                     // skip cancelled / completed / no-show
       reminderSentAt: null,                 // skip ones already reminded
-      startTime: { gte: now, lte: in24h },  // starts within the next 24h
+      startTime: { gte: now, lte: windowEnd }, // starts within the window
       // Skip groomers who turned client reminders off on their Settings page.
       // Their appointments aren't claimed, so if they turn reminders back on,
       // upcoming appointments still get one.
@@ -69,7 +82,7 @@ export async function GET(request: Request) {
     if (claimed.count === 0) continue;
 
     // Client.email is optional. No email means nothing to send, but it stays
-    // claimed (marked as handled) so we don't re-check it every 15 minutes.
+    // claimed (marked as handled) so we don't re-check it on every run.
     if (!client.email) {
       skippedNoEmail++;
       continue;
@@ -109,6 +122,6 @@ export async function GET(request: Request) {
     }
   }
 
-  // 7. A small summary so you (or cron-job.org's log) can see what happened.
+  // 7. A small summary so you (or the Vercel Cron log) can see what happened.
   return Response.json({ checked: appointments.length, sent, skippedNoEmail, failed });
 }

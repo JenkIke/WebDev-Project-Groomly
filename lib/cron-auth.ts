@@ -1,5 +1,10 @@
+// File: lib/cron-auth.ts
+// Author: Harderick Dhillon (STAX OVERFLOWERS)
+// Date: 2026-12-05
+//
 // Shared security check for every /api/cron/* route.
-// cron-job.org sends the header "Authorization: Bearer <CRON_SECRET>".
+// Vercel Cron sends the header "Authorization: Bearer <CRON_SECRET>" by itself
+// when CRON_SECRET is set in the Vercel project's environment variables.
 // Anyone else who finds the URL doesn't know the secret, so they get blocked.
 //
 // It lives in its own file so each cron route can reuse it. Fix or change it

@@ -1,6 +1,7 @@
 /*
  * File: app/api/appointments/[id]/notes/route.ts
  * Author: Evgeny Kutepov
+ * Date: 2026-12-06
  * Description: POST adds a visit note to one appointment, e.g. "Found lice
  * behind the ears, told the owner". The body is { body } (1 to 2000
  * characters). The note is saved with the signed-in user as its author and
@@ -12,14 +13,14 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { visitNoteSchema } from "@/lib/validation";
 import { toVisitNoteJson } from "@/lib/serializers";
-import { isUuid, jsonError, parseBody, requireUserId, serverError } from "@/lib/api-helpers";
+import { isUuid, jsonError, parseBody, requireAccount, serverError } from "@/lib/api-helpers";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
 const NOT_FOUND = "Appointment not found.";
 
 export async function POST(request: Request, { params }: RouteContext) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const { id } = await params;
@@ -30,7 +31,7 @@ export async function POST(request: Request, { params }: RouteContext) {
 
   try {
     const appointment = await prisma.appointment.findFirst({
-      where: { id, ownerId: auth.userId },
+      where: { id, ownerId: auth.ownerId },
       select: { id: true },
     });
     if (!appointment) return jsonError(404, NOT_FOUND);

@@ -17,7 +17,7 @@ import { prisma } from "@/lib/db";
 import { CLIENTS_PAGE_SIZE, digitsOnly, type ClientSummary } from "@/lib/clients";
 import { clientInputSchema } from "@/lib/validation";
 import { toClientData, toClientJson } from "@/lib/serializers";
-import { parseBody, requireUserId, serverError } from "@/lib/api-helpers";
+import { parseBody, requireAccount, serverError } from "@/lib/api-helpers";
 
 // ---------------------------------------------------------------------------
 // Search
@@ -48,14 +48,14 @@ function buildSearchFilter(query: string): Prisma.ClientWhereInput[] {
 // ---------------------------------------------------------------------------
 
 export async function GET(request: NextRequest) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const query = request.nextUrl.searchParams.get("q") ?? "";
   const requestedPage = Number.parseInt(request.nextUrl.searchParams.get("page") ?? "1", 10);
   const page = Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;
 
-  const where: Prisma.ClientWhereInput = { ownerId: auth.userId, AND: buildSearchFilter(query) };
+  const where: Prisma.ClientWhereInput = { ownerId: auth.ownerId, AND: buildSearchFilter(query) };
 
   try {
     const [total, rows] = await Promise.all([
@@ -81,7 +81,7 @@ export async function GET(request: NextRequest) {
 // ---------------------------------------------------------------------------
 
 export async function POST(request: Request) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const parsed = await parseBody(request, clientInputSchema);
@@ -89,7 +89,7 @@ export async function POST(request: Request) {
 
   try {
     const row = await prisma.client.create({
-      data: { ...toClientData(parsed.data), ownerId: auth.userId },
+      data: { ...toClientData(parsed.data), ownerId: auth.ownerId },
     });
     return NextResponse.json({ client: toClientJson(row) }, { status: 201 });
   } catch (error) {

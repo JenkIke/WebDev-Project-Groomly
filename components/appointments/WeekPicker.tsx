@@ -1,6 +1,7 @@
 /*
  * File: components/appointments/WeekPicker.tsx
  * Author: Evgeny Kutepov
+ * Date: 2026-12-06
  * Description: The month title in the /appointments toolbar. Clicking it
  * opens a small month calendar (with month and year dropdowns) so staff can
  * jump straight to any week, e.g. to book a month or more ahead, instead of

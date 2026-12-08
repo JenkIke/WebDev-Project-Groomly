@@ -1,6 +1,6 @@
 /*
  * File: app/api/unsubscribe/route.ts
- * Author: dep (STAX OVERFLOWERS)
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
  * Date: 2026-12-05
  * Description: One-click unsubscribe for inboxes. Reminder emails carry a
  * List-Unsubscribe header pointing here, so Gmail, Yahoo and others can show

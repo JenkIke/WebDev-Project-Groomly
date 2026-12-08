@@ -1,6 +1,6 @@
 /*
  * File: lib/test-email-limit.ts
- * Author: dep (STAX OVERFLOWERS)
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
  * Date: 2026-12-05
  * Description: A simple "slow down" check for the test email buttons, so a
  * double click (or someone clicking over and over) can't send a pile of

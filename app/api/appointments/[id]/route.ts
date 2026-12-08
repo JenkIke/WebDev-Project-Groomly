@@ -1,6 +1,7 @@
 /*
  * File: app/api/appointments/[id]/route.ts
  * Author: Evgeny Kutepov
+ * Date: 2026-12-06
  * Description: REST endpoint for one appointment. PATCH changes any of
  * startTime, endTime, status and serviceIds (dragging or stretching it on the
  * calendar, or the details form); the merged times are re-checked, and new
@@ -17,7 +18,7 @@ import {
   jsonError,
   parseBody,
   prismaErrorCode,
-  requireUserId,
+  requireAccount,
   serverError,
   validate,
 } from "@/lib/api-helpers";
@@ -32,7 +33,7 @@ const NOT_FOUND = "Appointment not found.";
 // ---------------------------------------------------------------------------
 
 export async function PATCH(request: Request, { params }: RouteContext) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const { id } = await params;
@@ -44,7 +45,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 
   try {
     const existing = await prisma.appointment.findFirst({
-      where: { id, ownerId: auth.userId },
+      where: { id, ownerId: auth.ownerId },
       select: { startTime: true, endTime: true },
     });
     if (!existing) return jsonError(404, NOT_FOUND);
@@ -58,11 +59,11 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     );
     if ("response" in times) return times.response;
 
-    const services = serviceIds ? await loadServices(auth.userId, serviceIds) : null;
+    const services = serviceIds ? await loadServices(auth.ownerId, serviceIds) : null;
     if (services && "response" in services) return services.response;
 
     const row = await prisma.appointment.update({
-      where: { id, ownerId: auth.userId },
+      where: { id, ownerId: auth.ownerId },
       data: {
         startTime: new Date(times.data.startTime),
         endTime: new Date(times.data.endTime),
@@ -85,14 +86,14 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 // ---------------------------------------------------------------------------
 
 export async function DELETE(_request: Request, { params }: RouteContext) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const { id } = await params;
   if (!isUuid(id)) return jsonError(404, NOT_FOUND);
 
   try {
-    await prisma.appointment.delete({ where: { id, ownerId: auth.userId } });
+    await prisma.appointment.delete({ where: { id, ownerId: auth.ownerId } });
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     if (prismaErrorCode(error) === "P2025") return jsonError(404, NOT_FOUND);

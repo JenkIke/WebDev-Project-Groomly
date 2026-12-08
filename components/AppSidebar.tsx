@@ -1,3 +1,17 @@
+/*
+ * File: components/AppSidebar.tsx
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
+ * Edited by: Jedidiah Belayneh, Evgeny Kutepov, Isaac Jenkins
+ * Date: 2026-11-27
+ * Description: The left navigation sidebar shown on every signed-in page.
+ * Inputs are whether the user is the salon owner (isAdmin), the current URL
+ * and the screen width. It draws the Groomly logo, the main menu links, an
+ * "Owner" group (Services and Staff) and the Settings link only for the owner,
+ * then Sign out and the collapse button. The link for the open page is
+ * highlighted. On load it starts hidden on phones, collapsed to icons on
+ * tablets and fully open on computers, and closes itself on phones after a
+ * link is tapped. The output is the rendered sidebar.
+ */
 "use client";
 
 import { Suspense, useEffect } from "react";
@@ -13,6 +27,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  Tag,
+  UserCog,
 } from "lucide-react";
 
 import {
@@ -53,7 +69,22 @@ const menuItems = [
   },
 ];
 
-// Links pinned to the bottom of the sidebar, above "Collapse sidebar"
+// Owner-only (ADMIN) links. Employees never see them, and the pages and APIs
+// behind them refuse employees anyway (proxy.ts, OwnerOnly, requireAdmin).
+const ownerItems = [
+  {
+    title: "Services",
+    url: "/admin/services",
+    icon: Tag,
+  },
+  {
+    title: "Staff",
+    url: "/admin/staff",
+    icon: UserCog,
+  },
+];
+
+// Links pinned to the bottom of the sidebar, above "Collapse sidebar" (owner only)
 const footerItems = [
   {
     title: "Settings",
@@ -111,7 +142,7 @@ function NavLinks({ items, pathname }: { items: NavItem[]; pathname: string | nu
 // Screens this wide or wider (Tailwind's xl) count as a computer.
 const COMPUTER_QUERY = "(min-width: 1280px)";
 
-export function AppSidebar() {
+export function AppSidebar({ isAdmin }: { isAdmin: boolean }) {
   // Used by the logo (router) and the collapse button in the footer
   const router = useRouter();
   const { isMobile, state, toggleSidebar, setOpen } = useSidebar();
@@ -183,15 +214,32 @@ export function AppSidebar() {
             </Suspense>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {/* Owner-only links: price list and staff accounts */}
+        {isAdmin && (
+          <SidebarGroup>
+            <SidebarGroupLabel>
+              Owner
+            </SidebarGroupLabel>
+
+            <SidebarGroupContent>
+              <Suspense fallback={<NavLinks items={ownerItems} pathname={null} />}>
+                <ActiveNavLinks items={ownerItems} />
+              </Suspense>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
 
 
       {/* Footer navigation */}
       <SidebarFooter className="border-t border-sidebar-border p-3 group-data-[collapsible=icon]:p-2">
-        {/* Settings */}
-        <Suspense fallback={<NavLinks items={footerItems} pathname={null} />}>
-          <ActiveNavLinks items={footerItems} />
-        </Suspense>
+        {/* Settings (owner only: they belong to the whole salon) */}
+        {isAdmin && (
+          <Suspense fallback={<NavLinks items={footerItems} pathname={null} />}>
+            <ActiveNavLinks items={footerItems} />
+          </Suspense>
+        )}
 
         <SidebarMenu>
           {/* Sign out */}

@@ -13,22 +13,26 @@
  */
 
 import { prisma } from "@/lib/db";
-import { requireUserId, serverError } from "@/lib/api-helpers";
+import { requireAccount, serverError } from "@/lib/api-helpers";
 import {
   getReminderStatus,
   type ReminderResponse,
 } from "@/lib/reminders";
 
 export async function GET() {
+  // ---- Authentication ----
+  // Outside the try block (like the other routes), so Next.js can see this
+  // route reads the session and never tries to prerender it at build time.
+  const auth = await requireAccount();
+
+  if ("response" in auth) {
+    return auth.response;
+  }
+
+  // The salon's data: the owner's id, also for employees.
+  const { ownerId } = auth;
+
   try {
-    // ---- Authentication ----
-    const auth = await requireUserId();
-
-    if ("response" in auth) {
-      return auth.response;
-    }
-
-    const { userId } = auth;
 
     // ---- Define the appointment date range ----
     const now = new Date();
@@ -38,16 +42,16 @@ export async function GET() {
     // Scope appointments, dogs, clients and services to the signed-in account.
     const appointments = await prisma.appointment.findMany({
       where: {
-        ownerId: userId,
+        ownerId,
         status: "BOOKED",
         startTime: {
           gte: new Date(now.getTime() - range),
           lte: new Date(now.getTime() + range),
         },
         dog: {
-          ownerId: userId,
+          ownerId,
           client: {
-            ownerId: userId,
+            ownerId,
           },
         },
       },
@@ -71,7 +75,7 @@ export async function GET() {
         services: {
           where: {
             service: {
-              ownerId: userId,
+              ownerId,
             },
           },
           select: {

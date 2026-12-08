@@ -1,12 +1,16 @@
+// File: app/api/cron/groomer-digest/route.ts
+// Author: Harderick Dhillon (STAX OVERFLOWERS)
+// Date: 2026-12-05
+//
 // GET /api/cron/groomer-digest: the groomer's DAILY SCHEDULE email
-// Called ONCE A DAY by cron-job.org at 11:59 PM (Calgary time).
+// Called ONCE A DAY by Vercel Cron (vercel.json: "0 6 * * *" UTC, about 11 PM
+// Calgary time; Vercel's free plan may start it any time within that hour).
 // Each groomer gets ONE email listing all their BOOKED appointments for the
 // next day, instead of one email per appointment.
 //
-// Why a separate route from /api/cron/reminders? That one runs every 15 min
-// with a rolling window, so appointments trickle in one at a time all day.
-// Grouping them there would still send the groomer many small emails.
-// Running this once a day is what makes it ONE email.
+// Why a separate route from /api/cron/reminders? That one emails CLIENTS,
+// one email per appointment, in the morning. This one emails the GROOMER one
+// summary at night, so they're separate jobs with their own times.
 //
 // IMPORTANT: Schedule this ONCE a day only. It doesn't track "already sent", so
 // calling it twice in a day sends the schedule twice.
@@ -21,15 +25,15 @@ export async function GET(request: Request) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // 2. The window: now → 24 hours from now. Run at 11:59 PM, that covers
-  //    11:59 PM tonight until 11:59 PM tomorrow, i.e. all of tomorrow.
+  // 2. The window: now → 24 hours from now. Run at about 11 PM, that covers
+  //    late tonight until about 11 PM tomorrow, i.e. tomorrow's working day.
   const now = new Date();
   const in24h = new Date(now.getTime() + 24 * 60 * 60 * 1000);
 
   // Which day to name in the email ("Sunday, December 6").
-  // We use the MIDDLE of the window (now + 12h), not `now`: at 11:59 PM,
-  // `now` is still today, but noon of the window is safely tomorrow. It also
-  // still works if cron-job.org runs a few minutes late, after midnight.
+  // We use the MIDDLE of the window (now + 12h), not `now`: at 11 PM, `now`
+  // is still today, but noon of the window is safely tomorrow. It also still
+  // works if Vercel starts the job late in the hour or after midnight.
   const scheduleDay = new Date(now.getTime() + 12 * 60 * 60 * 1000);
 
   // 3. Every BOOKED appointment in the window, across all groomers.

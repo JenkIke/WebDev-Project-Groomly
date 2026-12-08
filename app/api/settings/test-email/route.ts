@@ -1,6 +1,6 @@
 /*
  * File: app/api/settings/test-email/route.ts
- * Author: dep (STAX OVERFLOWERS)
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
  * Date: 2026-12-05
  * Description: The "Send a test email" button at the bottom of the Settings
  * page. It sends the groomer a client reminder email built from what's on
@@ -12,8 +12,9 @@
  * The email ONLY goes to the groomer's own address: the saved "Send my
  * schedule to" email, or their login email. The address is read from the
  * database, never from the request, so this can't be used to email anyone
- * else. Responses: 200 { sentTo }, 400 invalid form, 401 signed out,
- * 429 clicked again too soon, 500 Gmail failed.
+ * else. Salon owner (ADMIN) only, like the Settings page. Responses: 200
+ * { sentTo }, 400 invalid form, 401 signed out, 403 not the owner, 429
+ * clicked again too soon, 500 Gmail failed.
  *
  * How to test: open /settings, change some wording, click "Send test email",
  * then check the inbox shown in the green message (and the spam folder).
@@ -25,10 +26,10 @@ import { clientReminderEmail } from "@/lib/email-templates";
 import { settingsInputSchema } from "@/lib/validation";
 import { sampleAppointment, TEST_SUBJECT_PREFIX } from "@/lib/settings";
 import { testEmailWaitSeconds } from "@/lib/test-email-limit";
-import { jsonError, parseBody, requireUserId, serverError } from "@/lib/api-helpers";
+import { jsonError, parseBody, requireAdmin, serverError } from "@/lib/api-helpers";
 
 export async function POST(request: Request) {
-  const auth = await requireUserId();
+  const auth = await requireAdmin();
   if ("response" in auth) return auth.response;
 
   // The form values, checked with the same rules as saving

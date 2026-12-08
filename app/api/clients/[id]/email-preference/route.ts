@@ -1,6 +1,6 @@
 /*
  * File: app/api/clients/[id]/email-preference/route.ts
- * Author: dep (STAX OVERFLOWERS)
+ * Author: Harderick Dhillon (STAX OVERFLOWERS)
  * Date: 2026-12-05
  * Description: Lets staff opt a client in or out of reminder emails from the
  * client's page, e.g. to opt them back in after they used the "Opt out" link
@@ -14,7 +14,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { toClientJson } from "@/lib/serializers";
-import { isUuid, jsonError, parseBody, prismaErrorCode, requireUserId, serverError } from "@/lib/api-helpers";
+import { isUuid, jsonError, parseBody, prismaErrorCode, requireAccount, serverError } from "@/lib/api-helpers";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -23,7 +23,7 @@ const NOT_FOUND = "Client not found.";
 const bodySchema = z.object({ optedOut: z.boolean("Send optedOut as true or false.") }).strict();
 
 export async function PUT(request: Request, { params }: RouteContext) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const { id } = await params;
@@ -35,7 +35,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
 
   try {
     const row = await prisma.client.update({
-      where: { id, ownerId: auth.userId }, // only this account's clients
+      where: { id, ownerId: auth.ownerId }, // only this account's clients
       data: {
         emailOptOut: optedOut,
         // Record when they opted out; clear it when they opt back in

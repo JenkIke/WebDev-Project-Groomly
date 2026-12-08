@@ -1,6 +1,7 @@
 /*
  * File: components/appointments/VisitNotes.tsx
  * Author: Evgeny Kutepov
+ * Date: 2026-12-06
  * Description: The notes on one appointment, e.g. "Found lice behind the
  * ears". Lists the notes (who wrote them and when), with a box to add a new
  * one (POST /api/appointments/[id]/notes) and a delete button on each

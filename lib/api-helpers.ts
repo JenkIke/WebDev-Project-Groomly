@@ -1,19 +1,21 @@
 /*
  * File: lib/api-helpers.ts
  * Author: Isaac Jenkins (STAX OVERFLOWERS)
- * Date: 2026-12-05
+ * Date: 2026-12-05 (roles added 2026-12-07)
  * Description: Small helpers shared by every API route handler so they all
  * behave the same way. Inputs are the incoming request, a Zod schema, a route
  * id, or an error thrown by Prisma. The helpers check that the user is signed
- * in, read and validate the JSON body, reject ids that aren't UUIDs, and turn
- * known Prisma errors into the standard status codes from the architecture
- * (400 invalid input, 401 not signed in, 404 not found, 409 conflict).
- * Outputs are either the checked value or a ready-to-return JSON error
- * response shaped as { error, fieldErrors? }.
+ * in and still active, work out which salon's data they may use (ownerId),
+ * block employees from owner-only routes, read and validate the JSON body,
+ * reject ids that aren't UUIDs, and turn known Prisma errors into the standard
+ * status codes from the architecture (400 invalid input, 401 not signed in,
+ * 403 wrong role, 404 not found, 409 conflict). Outputs are either the checked
+ * value or a ready-to-return JSON error response shaped as { error, fieldErrors? }.
  */
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getUserId } from "@/lib/auth/session";
+import { prisma } from "@/lib/db";
 
 // ---------------------------------------------------------------------------
 // Error responses
@@ -32,14 +34,43 @@ export function jsonError(
 // Authentication
 // ---------------------------------------------------------------------------
 
+/** Who is calling an API route. */
+export type Account = {
+  userId: string; // the signed-in person (e.g. the author of a visit note)
+  ownerId: string; // the salon whose data they use: filter every query by this
+  role: "ADMIN" | "STAFF";
+};
+
 /**
- * Returns the signed-in user's id, or a 401 response. Every query must then
- * filter by this id (ownerId) so accounts only ever see their own data.
+ * Returns the signed-in account, or a 401 response. Every query must then
+ * filter by account.ownerId so salons only ever see their own data. Owners
+ * (ADMIN) use their own id; employees (STAFF) use their owner's id.
+ *
+ * The role and salon are read from the database on every call (one quick
+ * lookup by primary key), so turning an employee off on /admin/staff locks
+ * them out straight away instead of when their 8-hour login ends.
  */
-export async function requireUserId(): Promise<{ userId: string } | { response: NextResponse }> {
+export async function requireAccount(): Promise<Account | { response: NextResponse }> {
   const userId = await getUserId();
   if (!userId) return { response: jsonError(401, "You need to sign in.") };
-  return { userId };
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true, active: true, salonOwnerId: true },
+  });
+  if (!user || !user.active) return { response: jsonError(401, "You need to sign in.") };
+
+  return { userId, ownerId: user.salonOwnerId ?? userId, role: user.role };
+}
+
+/** Like requireAccount(), but employees (STAFF) get a 403 response. */
+export async function requireAdmin(): Promise<Account | { response: NextResponse }> {
+  const account = await requireAccount();
+  if ("response" in account) return account;
+  if (account.role !== "ADMIN") {
+    return { response: jsonError(403, "Only the salon owner can do this.") };
+  }
+  return account;
 }
 
 // ---------------------------------------------------------------------------

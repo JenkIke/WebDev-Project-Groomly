@@ -21,7 +21,7 @@ import {
   jsonError,
   parseBody,
   prismaErrorCode,
-  requireUserId,
+  requireAccount,
   serverError,
   validate,
 } from "@/lib/api-helpers";
@@ -35,7 +35,7 @@ const NOT_FOUND = "Dog not found.";
 // ---------------------------------------------------------------------------
 
 export async function GET(_request: Request, { params }: RouteContext) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const { id } = await params;
@@ -43,7 +43,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
   try {
     const row = await prisma.dog.findFirst({
-      where: { id, ownerId: auth.userId },
+      where: { id, ownerId: auth.ownerId },
       include: { client: { select: { id: true, firstName: true, lastName: true } } },
     });
     if (!row) return jsonError(404, NOT_FOUND);
@@ -70,7 +70,7 @@ async function saveDog(id: string, ownerId: string, input: DogInput) {
 }
 
 export async function PUT(request: Request, { params }: RouteContext) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const { id } = await params;
@@ -79,11 +79,11 @@ export async function PUT(request: Request, { params }: RouteContext) {
   const parsed = await parseBody(request, dogInputSchema);
   if ("response" in parsed) return parsed.response;
 
-  return saveDog(id, auth.userId, parsed.data);
+  return saveDog(id, auth.ownerId, parsed.data);
 }
 
 export async function PATCH(request: Request, { params }: RouteContext) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const { id } = await params;
@@ -93,13 +93,13 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   if ("response" in patch) return patch.response;
 
   try {
-    const existing = await prisma.dog.findFirst({ where: { id, ownerId: auth.userId } });
+    const existing = await prisma.dog.findFirst({ where: { id, ownerId: auth.ownerId } });
     if (!existing) return jsonError(404, NOT_FOUND);
 
     const merged = validate({ ...dogInputFromJson(toDogJson(existing)), ...patch.data }, dogInputSchema);
     if ("response" in merged) return merged.response;
 
-    return saveDog(id, auth.userId, merged.data);
+    return saveDog(id, auth.ownerId, merged.data);
   } catch (error) {
     return serverError("PATCH /api/dogs/[id]", error);
   }
@@ -110,14 +110,14 @@ export async function PATCH(request: Request, { params }: RouteContext) {
 // ---------------------------------------------------------------------------
 
 export async function DELETE(_request: Request, { params }: RouteContext) {
-  const auth = await requireUserId();
+  const auth = await requireAccount();
   if ("response" in auth) return auth.response;
 
   const { id } = await params;
   if (!isUuid(id)) return jsonError(404, NOT_FOUND);
 
   try {
-    await prisma.dog.delete({ where: { id, ownerId: auth.userId } });
+    await prisma.dog.delete({ where: { id, ownerId: auth.ownerId } });
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     const code = prismaErrorCode(error);

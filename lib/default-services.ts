@@ -1,3 +1,7 @@
+// File: lib/default-services.ts
+// Author: Harderick Dhillon (STAX OVERFLOWERS)
+// Date: 2026-11-27
+//
 // Starter price list created for every new account (and the seed user).
 // Each account can edit its own copy later.
 export const DEFAULT_SERVICES = [
