@@ -11,8 +11,9 @@
  * details box and sign-off, with {client}, {dog} and {groomer} placeholders). Empty fields fall back to the defaults, shown greyed out.
  * A live preview renders the real reminder email from the values being
  * typed, before they're saved: beside the form on wide screens, below it on
- * tablets and phones. At the bottom, "Send test email" emails that same
- * preview to the groomer's own inbox, so they can check how it lands. Saving checks the values with the same Zod schema the
+ * tablets and phones. At the bottom, "Send test email" emails a sample of
+ * the salon's own daily schedule email to their inbox, so they can check
+ * how it lands. Saving checks the values with the same Zod schema the
  * server uses, then sends them to PUT /api/settings; server errors are shown
  * under the matching fields.
  */
@@ -132,6 +133,7 @@ export function SettingsForm() {
       settings: values,
       // Real emails get each client's own link; "#" just shows where it appears
       unsubscribeUrl: "#",
+      cancelUrl: "#", // shows where the "Cancel this appointment" link appears
     });
 
     // In a real inbox, "cid:..." points at the attached logo and icons. The
@@ -223,21 +225,15 @@ export function SettingsForm() {
   }
 
   /**
-   * "Send test email": checks the form like Save does, then asks the server
-   * to email this preview to the groomer's own inbox. Unsaved changes are
-   * included, so they can try wording before saving it.
+   * "Send test email": asks the server to email the salon's daily schedule
+   * email, with sample appointments, to their own inbox (the SAVED "Send my
+   * schedule to" address, or the login email).
    */
   async function handleSendTest() {
     setTestResult(null);
-    const check = settingsInputSchema.safeParse(values);
-    if (!check.success) {
-      setErrors(firstFieldErrors(z.flattenError(check.error).fieldErrors));
-      setTestResult({ ok: false, text: "Fix the fields marked in red first." });
-      return;
-    }
     setIsSendingTest(true);
     try {
-      const { sentTo } = await sendSettingsTestEmail(check.data);
+      const { sentTo } = await sendSettingsTestEmail();
       setTestResult({
         ok: true,
         text: `Test email sent to ${sentTo}. It can take a minute to arrive. Check your spam folder too.`,
@@ -496,12 +492,13 @@ export function SettingsForm() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Send className="size-4 text-blue-600" /> Test your email
+                <Send className="size-4 text-blue-600" /> Test your schedule email
               </CardTitle>
               <CardDescription>
-                See it for real: we&apos;ll send the email shown in the preview to your own inbox, with a
-                sample appointment. It uses what&apos;s on this page now, even before you save, so you can
-                try changes first. Only you get it, never your clients.
+                See the email Groomly sends YOU every night at 11:59 PM with the next day&apos;s
+                appointments. We&apos;ll send one to your inbox now, filled with sample appointments, so
+                you can check how it looks and that it arrives. Only you get it, never your clients. (The
+                email your clients get is shown in the preview.)
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">

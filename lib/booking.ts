@@ -18,6 +18,16 @@ export const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
   NO_SHOW: "No-show",
 };
 
+/**
+ * The status as staff should read it. Same as APPOINTMENT_STATUS_LABELS,
+ * except a cancellation made by the client (the link in their reminder
+ * email) says "Cancelled by client", so staff know it wasn't the salon.
+ */
+export function appointmentStatusLabel(appointment: { status: AppointmentStatus; cancelledByClient: boolean }): string {
+  if (appointment.status === "CANCELLED" && appointment.cancelledByClient) return "Cancelled by client";
+  return APPOINTMENT_STATUS_LABELS[appointment.status];
+}
+
 /** An appointment as the calendar shows it: times are ISO timestamps (UTC). */
 export type CalendarAppointment = {
   id: string;
@@ -30,6 +40,7 @@ export type CalendarAppointment = {
   startTime: string;
   endTime: string;
   status: AppointmentStatus;
+  cancelledByClient: boolean; // true = the client cancelled with the email link
   totalPrice: number;
   services: { id: string; name: string; price: number }[];
   notes: VisitNote[];

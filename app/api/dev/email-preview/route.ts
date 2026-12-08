@@ -16,9 +16,9 @@ import {
   clientReminderEmail,
   groomerDigestEmail,
   type ReminderInfo,
-  type ScheduleItem,
 } from "@/lib/email-templates";
 import { INLINE_IMAGES } from "@/lib/email-images";
+import { sampleSchedule } from "@/lib/settings";
 
 // Fake appointment. Change anything here to see how the email handles it
 // (long names, no services, an apostrophe like "O'Brien"...).
@@ -51,21 +51,9 @@ function fakeInfo(): ReminderInfo {
   };
 }
 
-// Fake day for the groomer's schedule: three appointments, deliberately
-// listed OUT of order, to check the email sorts them earliest-first.
-function fakeSchedule(): ScheduleItem[] {
-  const at = (hour: number) => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    d.setHours(hour, 0, 0, 0);
-    return d;
-  };
-  return [
-    { startTime: at(14), dogName: "Biscuit", clientName: "Jordan Smith", services: ["Full Groom", "Nail Trim"] },
-    { startTime: at(9), dogName: "Luna", clientName: "Priya Patel", services: ["Bath & Brush"] },
-    { startTime: at(11), dogName: "Max", clientName: "Sam O'Brien", services: [] },
-  ];
-}
+// Fake day for the groomer's schedule: shared with the Settings page's
+// "Send test email" button (sampleSchedule in lib/settings.ts).
+const fakeSchedule = sampleSchedule;
 
 const FAKE_GROOMER = "Alex (Groomly Test)";
 
@@ -80,7 +68,13 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   // Fake client, so the opt-out link opens the page with "This link isn't valid".
   // Real reminders link to each client's own signed page.
-  const info = { ...fakeInfo(), unsubscribeUrl: `${new URL(request.url).origin}/unsubscribe?c=sample` };
+  // The cancel link is a sample too: it opens /cancel with "This link isn't valid".
+  const origin = new URL(request.url).origin;
+  const info = {
+    ...fakeInfo(),
+    unsubscribeUrl: `${origin}/unsubscribe?c=sample`,
+    cancelUrl: `${origin}/cancel?a=sample`,
+  };
 
   // ---- SEND MODE: send both emails to the address in TEST_EMAIL ----
   if (params.get("send") === "1") {

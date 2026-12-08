@@ -140,6 +140,25 @@ export function sampleAppointment() {
   };
 }
 
+/**
+ * A made-up day for the salon's daily schedule email, used by the "Send test
+ * email" button on Settings and the dev preview. Three appointments tomorrow,
+ * listed OUT of order on purpose, to show the email sorts them earliest-first.
+ */
+export function sampleSchedule() {
+  const tomorrowAt = (hour: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(hour, 0, 0, 0);
+    return d;
+  };
+  return [
+    { startTime: tomorrowAt(14), dogName: "Biscuit", clientName: "Jordan Smith", services: ["Full Groom", "Nail Trim"] },
+    { startTime: tomorrowAt(9), dogName: "Luna", clientName: "Priya Patel", services: ["Bath & Brush"] },
+    { startTime: tomorrowAt(11), dogName: "Max", clientName: "Sam O'Brien", services: [] },
+  ];
+}
+
 /** Put in front of the subject of every test email, so it's obvious in the inbox. */
 export const TEST_SUBJECT_PREFIX = "[Test] ";
 

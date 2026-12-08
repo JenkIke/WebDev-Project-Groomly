@@ -25,7 +25,7 @@ import { MobileSidebarButton } from "@/components/MobileSidebarButton";
  * signed in as a groomer (e.g. a groomer testing the "Opt out" link in their
  * own browser). Add a path here if you make another public page.
  */
-const PUBLIC_PAGES = ["/unsubscribe"];
+const PUBLIC_PAGES = ["/unsubscribe", "/cancel"];
 
 /**
  * The staff layout: sidebar, floating menu button (phones) and top header

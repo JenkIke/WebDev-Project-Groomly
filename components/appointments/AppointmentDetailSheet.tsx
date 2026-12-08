@@ -28,7 +28,7 @@ import { VisitNotes } from "@/components/appointments/VisitNotes";
 import { ApiError, deleteAppointment, updateAppointment } from "@/lib/api-client";
 import {
   APPOINTMENT_STATUSES,
-  APPOINTMENT_STATUS_LABELS,
+  appointmentStatusLabel,
   type AppointmentStatus,
   type CalendarAppointment,
   type ServiceOption,
@@ -206,7 +206,18 @@ function DetailForm({
         </fieldset>
 
         {/* ---- Status ---- */}
-        <Field label="Status" htmlFor="status">
+        {/* "Cancelled by client" (and a hint) when the client used the cancel
+            link in their reminder email. Picking a different status and
+            saving clears it (app/api/appointments/[id]/route.ts). */}
+        <Field
+          label="Status"
+          htmlFor="status"
+          hint={
+            appointment.cancelledByClient && status === "CANCELLED"
+              ? "The client cancelled this with the link in their reminder email."
+              : undefined
+          }
+        >
           <select
             id="status"
             value={status}
@@ -215,7 +226,7 @@ function DetailForm({
           >
             {APPOINTMENT_STATUSES.map((option) => (
               <option key={option} value={option}>
-                {APPOINTMENT_STATUS_LABELS[option]}
+                {appointmentStatusLabel({ status: option, cancelledByClient: appointment.cancelledByClient })}
               </option>
             ))}
           </select>

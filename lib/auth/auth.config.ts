@@ -46,9 +46,9 @@ export const authConfig = {
       // API routes check the session themselves and answer 401 as JSON;
       // redirecting a fetch() to the login page would break the browser code.
       if (nextUrl.pathname.startsWith("/api/")) return true;
-      // The email opt-out page is for CLIENTS, who never have an account.
-      // It protects itself with the signed link (lib/unsubscribe.ts).
-      if (nextUrl.pathname === "/unsubscribe") return true;
+      // The email opt-out and cancel pages are for CLIENTS, who never have an
+      // account. They protect themselves with signed links (lib/signed-link.ts).
+      if (nextUrl.pathname === "/unsubscribe" || nextUrl.pathname === "/cancel") return true;
       if (PUBLIC_PATHS.includes(nextUrl.pathname)) {
         // Already signed in? Skip the login / sign-up pages.
         return loggedIn ? Response.redirect(new URL("/", nextUrl)) : true;

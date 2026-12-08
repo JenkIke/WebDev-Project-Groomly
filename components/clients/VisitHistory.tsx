@@ -17,7 +17,7 @@ import { CalendarDays, PawPrint, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { VisitNotes } from "@/components/appointments/VisitNotes";
 import { getClientVisits } from "@/lib/api-client";
-import { APPOINTMENT_STATUS_LABELS, type AppointmentStatus, type CalendarAppointment } from "@/lib/booking";
+import { appointmentStatusLabel, type AppointmentStatus, type CalendarAppointment } from "@/lib/booking";
 import { cn } from "@/lib/utils";
 
 const STATUS_BADGES: Record<AppointmentStatus, string> = {
@@ -115,7 +115,7 @@ export function VisitHistory({ clientId }: { clientId: string }) {
                       STATUS_BADGES[visit.status],
                     )}
                   >
-                    {APPOINTMENT_STATUS_LABELS[visit.status]}
+                    {appointmentStatusLabel(visit) /* "Cancelled by client" when they used the email link */}
                   </span>
                 </div>
 
